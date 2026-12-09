@@ -12,6 +12,8 @@ import json
 import os
 import pathlib
 import re
+import time
+import urllib.error
 import urllib.request
 
 import yaml
@@ -35,8 +37,7 @@ def download(pin, name):
     path = CACHE / f"{name}-{pin['sha256'][:12]}"
     if not path.exists():
         CACHE.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(pin["url"], timeout=120) as r:
-            path.write_bytes(r.read())
+        path.write_bytes(_get(pin["url"]))
     data = path.read_bytes()
     # Some hosts send the file gzip-encoded whether or not it was asked for.
     # The sha256 is of the file itself, so every HTTP client gets the same one.
@@ -47,6 +48,20 @@ def download(pin, name):
         path.unlink()
         raise AssertionError(f"{pin['url']} has sha256 {got}, not the pinned {pin['sha256']}")
     return Spec(data)
+
+
+def _get(url, tries=4):
+    """The body at url. Hosts such as the Wayback Machine sometimes refuse a
+    connection or answer 429 or 5xx for a while, so wait and try again."""
+    for attempt in range(tries):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as r:
+                return r.read()
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as err:
+            code = getattr(err, "code", None)
+            if attempt == tries - 1 or (code is not None and code != 429 and code < 500):
+                raise
+            time.sleep(10 * 2**attempt)
 
 
 def fetch(provider):

@@ -38,7 +38,7 @@ pytest tests
 | `tests/test_spec.py` | Every method, path and body field a policy names exists in the provider's pinned spec, with a type its values fit. A misspelt path would otherwise match nothing. |
 | `tests/test_docs.py` | Each provider README lists exactly the policies in its file, with the same action and a basis. The root README's counts, statuses and examples match the files. Links work. |
 
-`tests/engine.py` is a small reference evaluator for the format, used by the tests. Specs are downloaded once into `.spec-cache/` and refused if their sha256 doesn't match.
+`tests/engine.py` is a small reference evaluator for the format, used by the tests. Specs are downloaded once into `.spec-cache/`, with a few retries if the host refuses or is busy, and refused if their sha256 doesn't match. CI keeps the cache between runs, keyed on `tests/specs.yaml`.
 
 ## Weakening a policy
 

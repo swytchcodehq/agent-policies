@@ -25,7 +25,7 @@ Calls that no policy covers are allowed.
 
 **Guidance now, policies planned:** [Google Workspace](providers/google-workspace/), [Slack](providers/slack/), [Salesforce](providers/salesforce/), [Shopify](providers/shopify/), [Linear](providers/linear/), [AWS](providers/aws/)
 
-More providers are on the way. Each provider page lists its policies, why each exists, and the provider docs they rest on.
+Shopify and Linear have GraphQL APIs, where every call goes to one address, so their pages list the mutations to hold for approval until the format can match them. More providers are on the way. Each provider page lists its policies, why each exists, and the provider docs they rest on.
 
 ## Using the policies
 
@@ -80,6 +80,12 @@ Every policy also has examples of calls it catches and calls it lets through, an
 | [GitHub](providers/github/) | `DELETE /repos/acme/api` | Deny |
 | [GitHub](providers/github/) | `POST /repos/acme/api/actions/workflows/ci.yml/dispatches` | Log |
 | [Microsoft Graph](providers/microsoft/) | `POST /me/sendMail` | Require approval |
+| [HubSpot](providers/hubspot/) | `POST /crm/v3/objects/contacts/gdpr-delete` | Require approval |
+| [Jira](providers/jira/) | `POST /rest/api/3/bulk/issues/delete` | Deny |
+| [Zendesk](providers/zendesk/) | `POST /api/v2/api_tokens` | Deny |
+| [PayPal](providers/paypal/) | `POST /v1/payments/payouts` | Require approval |
+| [Discord](providers/discord/) | `POST /channels/123/invites` | Log |
+| [Discord](providers/discord/) | `GET /guilds/123/members` | Allow |
 
 These are recommended defaults, not rules the providers impose. Each provider page labels every policy as a provider requirement, a provider recommendation or a project recommendation, and links the docs it rests on. The format is in [schema/README.md](schema/README.md); review and change the policies before you enforce them.
 

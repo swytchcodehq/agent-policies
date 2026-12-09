@@ -43,13 +43,24 @@ jobs:
       - name: Install the test tools
         run: pip install --quiet -r tests/requirements.txt
 
-      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+      - name: Restore downloaded specs
+        id: specs
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: .spec-cache
           key: specs-${{ hashFiles('tests/specs.yaml') }}
 
       - name: Run the tests
         run: pytest tests -q
+
+      - name: Keep downloaded specs
+        # Saved even when a test fails, so the next run doesn't download them
+        # again. The tests check each spec's sha256 before using it.
+        if: always() && steps.specs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .spec-cache
+          key: specs-${{ hashFiles('tests/specs.yaml') }}
 
   weakening:
     if: github.event_name == 'pull_request'
