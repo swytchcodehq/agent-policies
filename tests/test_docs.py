@@ -49,22 +49,36 @@ def test_every_policy_has_a_detail_section_with_its_action_and_basis(path):
             assert f"`{match['method']} {match['path']}`" in m.group(2), f"{p['id']}: doesn't list {match['method']} {match['path']}"
 
 
+def logos(text):
+    """The README's provider logos: folder name -> (hover title, logo path)."""
+    return {
+        m["slug"]: (m["title"], m["src"])
+        for m in re.finditer(r'<a href="providers/(?P<slug>[^/"]+)/" title="(?P<title>[^"]+)"><img src="(?P<src>[^"]+)"', text)
+    }
+
+
 def test_root_readme_shows_the_right_counts():
+    shown = logos(ROOT_README)
     for path in FILES:
         n = len(load(path)["policies"])
-        row = next((r for r in rows(ROOT_README) if f"(providers/{path.parent.name}/)" in r[0] and len(r) == 4), None)
-        assert row and row[2] == str(n) and row[3] == "Available", f"{path.parent.name}: the providers table should show {n} and Available"
+        title = shown.get(path.parent.name, ("",))[0]
+        assert title.endswith(f": {n} policies"), f"{path.parent.name}: the logo's title should end with ': {n} policies', not {title!r}"
     policies = sum(len(load(f)["policies"]) for f in FILES)
     examples = sum(len(p["examples"]) for f in FILES for p in load(f)["policies"])
     assert f"policies-{policies}-" in ROOT_README, f"the policies badge should say {policies}"
     assert f"examples-{examples}-" in ROOT_README, f"the examples badge should say {examples}"
 
 
-def test_root_readme_lists_every_provider_folder_and_only_available_ones_as_available():
+def test_root_readme_shows_every_provider_and_only_available_ones_as_available():
+    shown = logos(ROOT_README)
+    available, planned = ROOT_README.split("Guidance now, policies planned", 1)
     for folder in sorted(p for p in PROVIDERS.iterdir() if p.is_dir()):
-        row = next((r for r in rows(ROOT_README) if f"(providers/{folder.name}/)" in r[0] and len(r) == 4), None)
-        assert row, f"providers/{folder.name} isn't in the README's providers table"
-        assert (row[3] == "Available") == (folder / "policies.yaml").exists()
+        assert folder.name in shown, f"providers/{folder.name} has no logo in the README"
+        has_policies = (folder / "policies.yaml").exists()
+        in_available = f'href="providers/{folder.name}/"' in available
+        assert in_available == has_policies, f"providers/{folder.name} is under the wrong heading in the README"
+        assert shown[folder.name][0].endswith("guidance only") != has_policies
+        assert (ROOT / shown[folder.name][1]).exists(), f"{shown[folder.name][1]} doesn't exist"
         assert (folder / "README.md").exists()
 
 
@@ -88,7 +102,8 @@ MARKDOWN = [p for p in ROOT.rglob("*.md") if not {".git", ".spec-cache"} & set(p
 @pytest.mark.parametrize("md", MARKDOWN, ids=lambda p: str(p.relative_to(ROOT)))
 def test_links_to_files_in_this_repo_work(md):
     broken = [
-        target for target in re.findall(r"\]\(([^)\s]+)\)", md.read_text())
+        target for m in re.finditer(r'\]\(([^)\s]+)\)|(?:href|src)="([^"]+)"', md.read_text())
+        for target in [m[1] or m[2]]
         if not re.match(r"[a-z]+:", target) and not target.startswith("#")
         and not (md.parent / target.split("#")[0]).exists()
     ]

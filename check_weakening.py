@@ -1,6 +1,6 @@
 """Find policies a change makes weaker than they are on a base git ref.
 
-    python scripts/check_weakening.py origin/main [--allow]
+    python check_weakening.py origin/main [--allow]
 
 A policy is weaker when it:
 - is removed (or its provider's whole file is),

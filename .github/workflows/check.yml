@@ -33,8 +33,8 @@ jobs:
         # checked against. On a push to main these are the same files.
         run: |
           git fetch --no-tags origin main
-          rm -rf tests schema scripts
-          git checkout origin/main -- tests schema scripts
+          rm -rf tests schema
+          git checkout origin/main -- tests schema
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
@@ -73,7 +73,7 @@ jobs:
         run: |
           pip install --quiet "pyyaml==6.0.2"
           git fetch --no-tags origin main
-          git show origin/main:scripts/check_weakening.py > "$RUNNER_TEMP/check_weakening.py"
+          git show origin/main:check_weakening.py > "$RUNNER_TEMP/check_weakening.py"
           args=(origin/main)
           [ "$ALLOW" = "true" ] && args+=(--allow)
           python "$RUNNER_TEMP/check_weakening.py" "${args[@]}"

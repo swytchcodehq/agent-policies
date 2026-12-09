@@ -19,19 +19,24 @@ Calls that no policy covers are allowed.
 
 ## Providers
 
-| Provider | Coverage | Policies | Status |
-|---|---|---|---|
-| [Stripe](providers/stripe/) | Refunds, large payments, payouts, transfers, disputes, billing, webhooks, secrets | 16 | Available |
-| [GitHub](providers/github/) | Repositories, organizations, branch protection, access, secrets, releases, deployments | 17 | Available |
-| [Microsoft Graph](providers/microsoft/) | Email, files, users, roles, apps, groups, Teams messages, meetings | 15 | Available |
-| [Notion](providers/notion/) | Trashing and moving pages, deleting blocks, database properties, comments | 6 | Available |
-| [Google Workspace](providers/google-workspace/) | Gmail, Drive, Calendar, admin | | Planned, guidance only |
-| [Slack](providers/slack/) | Messages, channels, workspace administration | | Planned, guidance only |
-| [HubSpot](providers/hubspot/) | Contacts, deals, CRM records | | Planned, guidance only |
-| [Salesforce](providers/salesforce/) | Customer records, CRM operations | | Planned, guidance only |
-| [AWS](providers/aws/) | Infrastructure, IAM | | Guidance only |
+<h3 align="center">Policies available</h3>
+<p align="center">
+  <a href="providers/stripe/" title="Stripe: 16 policies"><img src="assets/logos/stripe.svg" alt="Stripe" height="48"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="providers/github/" title="GitHub: 17 policies"><img src="assets/logos/github.svg" alt="GitHub" height="48"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="providers/microsoft/" title="Microsoft Graph: 15 policies"><img src="assets/logos/microsoft.svg" alt="Microsoft Graph" height="48"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="providers/notion/" title="Notion: 6 policies"><img src="assets/logos/notion.svg" alt="Notion" height="48"></a>
+</p>
 
-Each provider folder has a `README.md` with the policies, why each exists and its sources. Available providers also have a `policies.yaml`: the same policies, machine-readable.
+<h3 align="center">Guidance now, policies planned</h3>
+<p align="center">
+  <a href="providers/google-workspace/" title="Google Workspace: guidance only"><img src="assets/logos/google-workspace.svg" alt="Google Workspace" height="48"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="providers/slack/" title="Slack: guidance only"><img src="assets/logos/slack.svg" alt="Slack" height="48"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="providers/hubspot/" title="HubSpot: guidance only"><img src="assets/logos/hubspot.svg" alt="HubSpot" height="48"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="providers/salesforce/" title="Salesforce: guidance only"><img src="assets/logos/salesforce.svg" alt="Salesforce" height="48"></a>&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="providers/aws/" title="AWS: guidance only"><img src="assets/logos/aws.svg" alt="AWS" height="48"></a>
+</p>
+
+Click a logo for the provider's page: its policies, why each exists, and the provider docs they rest on. Providers with policies also have a machine-readable `policies.yaml`.
 
 ## How policies work
 
@@ -60,7 +65,7 @@ The policies are plain YAML, described in [schema/README.md](schema/README.md), 
 swytchcode policy add --recommended stripe
 ```
 
-To have an agent follow the policies itself, give it the skill in [skills/api-agent-policies](skills/api-agent-policies/SKILL.md).
+To have an agent follow the policies itself, give it the skill in [SKILL.md](SKILL.md).
 
 ## Contributing
 

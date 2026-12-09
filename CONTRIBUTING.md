@@ -8,8 +8,8 @@ providers/<provider>/policies.yaml   The same policies, machine-readable (availa
 schema/README.md                     The policy format
 schema/policy.schema.json            The format as a JSON Schema
 tests/                               Tests, and the provider specs they check against (specs.yaml)
-scripts/check_weakening.py           Finds policies a pull request makes weaker
-skills/api-agent-policies/           A skill that teaches an agent to follow the policies
+check_weakening.py                   Finds policies a pull request makes weaker
+SKILL.md                             A skill that teaches an agent to follow the policies
 ```
 
 ## Changing or adding policies
@@ -45,15 +45,15 @@ pytest tests
 A change that makes a policy weaker fails CI unless a maintainer adds the `weakening` label to the pull request. Weaker means removed, a milder action, fewer calls covered, a new or narrower condition, or a looser limit. To check before you push:
 
 ```sh
-python scripts/check_weakening.py origin/main
+python check_weakening.py origin/main
 ```
 
 ## CI
 
 [.github/workflows/check.yml](.github/workflows/check.yml) runs on every pull request and push to `main`:
 
-- **tests**: `pytest tests`, with `tests/`, `schema/` and `scripts/` taken from `main`, so a pull request can't change the checks it is held to.
-- **weakening**: `scripts/check_weakening.py` against `main` (pull requests only).
+- **tests**: `pytest tests`, with `tests/` and `schema/` taken from `main`, so a pull request can't change the checks it is held to.
+- **weakening**: `check_weakening.py` against `main` (pull requests only).
 - **swytchcode-lint**: also runs `swytchcode policy lint` on each file, once `CLI_VERSION` in the workflow names a swytchcode npm release that has it. Until then the job says so and passes.
 
 ## Releases

@@ -1,8 +1,8 @@
 # Every change needs a maintainer's review. The checks policies are held to
-# (schema, pinned specs, tests, scripts, CI) are maintainers' alone.
-*                 @swytchcodehq/policy-maintainers
-/schema/          @swytchcodehq/policy-maintainers
-/tests/           @swytchcodehq/policy-maintainers
-/scripts/         @swytchcodehq/policy-maintainers
-/skills/          @swytchcodehq/policy-maintainers
-/.github/         @swytchcodehq/policy-maintainers
+# (schema, pinned specs, tests, the weakening check, CI) are maintainers' alone.
+*                   @swytchcodehq/policy-maintainers
+/schema/            @swytchcodehq/policy-maintainers
+/tests/             @swytchcodehq/policy-maintainers
+/check_weakening.py @swytchcodehq/policy-maintainers
+/SKILL.md           @swytchcodehq/policy-maintainers
+/.github/           @swytchcodehq/policy-maintainers
