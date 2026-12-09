@@ -59,13 +59,89 @@ These are recommended defaults, not requirements the providers impose. Each prov
 
 The policies are plain YAML, described in [schema/README.md](schema/README.md), so any API runtime or agent framework can read them. Review and change them before you enforce them.
 
-[Swytchcode](https://swytchcode.com) is one runtime that enforces them. It checks each API call an agent makes against the project's policies and holds calls that need approval until a person approves them:
+### Give your agent the skill
+
+[SKILL.md](SKILL.md) teaches an agent to check its own API calls against the policies before making them: it doesn't make denied calls, and it asks you before calls that need approval.
+
+The quickest way is to ask your agent:
+
+```text
+Install the agent skill at https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md
+and follow it whenever you call an API.
+```
+
+Or add it yourself:
+
+<details>
+<summary><b>Claude Code</b></summary>
+
+```sh
+mkdir -p ~/.claude/skills/api-agent-policies
+curl -fsSL https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md \
+  -o ~/.claude/skills/api-agent-policies/SKILL.md
+```
+
+For one project only, use `.claude/skills/` in the project instead.
+</details>
+
+<details>
+<summary><b>Codex</b></summary>
+
+```sh
+mkdir -p ~/.agents/skills/api-agent-policies
+curl -fsSL https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md \
+  -o ~/.agents/skills/api-agent-policies/SKILL.md
+```
+
+For one repository only, use `.agents/skills/` in the repository instead.
+</details>
+
+<details>
+<summary><b>Hermes</b></summary>
+
+```sh
+hermes skills install https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md
+```
+</details>
+
+<details>
+<summary><b>OpenClaw</b></summary>
+
+```sh
+mkdir -p ~/.openclaw/workspace/skills/api-agent-policies
+curl -fsSL https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md \
+  -o ~/.openclaw/workspace/skills/api-agent-policies/SKILL.md
+```
+
+`openclaw skills list` should then show `api-agent-policies`.
+</details>
+
+<details>
+<summary><b>LangGraph and other frameworks</b></summary>
+
+Frameworks without skills can take the skill as the agent's instructions:
+
+```python
+import urllib.request
+from langchain.agents import create_agent
+
+policies = urllib.request.urlopen("https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md").read().decode()
+
+agent = create_agent(model, tools=tools, system_prompt=policies)
+```
+
+To enforce them in code instead, load `providers/<provider>/policies.yaml` and check each tool call before it runs. [tests/engine.py](tests/engine.py) is a small reference evaluator.
+</details>
+
+### Enforce them with Swytchcode
+
+A skill asks the agent to follow the policies; nothing stops an agent that doesn't. [Swytchcode](https://swytchcode.com) enforces them outside the agent: every API call goes through it and is checked against the project's policies. Denied calls are refused, and calls that need approval wait until a person approves them, then run.
 
 ```sh
 swytchcode policy add --recommended stripe
 ```
 
-To have an agent follow the policies itself, give it the skill in [SKILL.md](SKILL.md).
+The skill works with Swytchcode too: when a project uses Swytchcode, it tells the agent to make calls through `swytchcode exec` and leave the checks to it.
 
 ## Contributing
 
