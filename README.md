@@ -19,24 +19,13 @@ Calls that no policy covers are allowed.
 
 ## Providers
 
-<h3 align="center">Policies available</h3>
-<p align="center">
-  <a href="providers/stripe/" title="Stripe: 16 policies"><img src="assets/logos/stripe.svg" alt="Stripe" height="48"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="providers/github/" title="GitHub: 17 policies"><img src="assets/logos/github.svg" alt="GitHub" height="48"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="providers/microsoft/" title="Microsoft Graph: 15 policies"><img src="assets/logos/microsoft.svg" alt="Microsoft Graph" height="48"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="providers/notion/" title="Notion: 6 policies"><img src="assets/logos/notion.svg" alt="Notion" height="48"></a>
-</p>
+<p align="center"><img src="providers.svg" alt="Stripe, GitHub, Microsoft, Notion, Google, Slack, AWS, Salesforce, HubSpot, Shopify, Jira, Linear, Zendesk, PayPal, Discord and many more" width="100%"></p>
 
-<h3 align="center">Guidance now, policies planned</h3>
-<p align="center">
-  <a href="providers/google-workspace/" title="Google Workspace: guidance only"><img src="assets/logos/google-workspace.svg" alt="Google Workspace" height="48"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="providers/slack/" title="Slack: guidance only"><img src="assets/logos/slack.svg" alt="Slack" height="48"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="providers/hubspot/" title="HubSpot: guidance only"><img src="assets/logos/hubspot.svg" alt="HubSpot" height="48"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="providers/salesforce/" title="Salesforce: guidance only"><img src="assets/logos/salesforce.svg" alt="Salesforce" height="48"></a>&nbsp;&nbsp;&nbsp;&nbsp;
-  <a href="providers/aws/" title="AWS: guidance only"><img src="assets/logos/aws.svg" alt="AWS" height="48"></a>
-</p>
+**Policies available:** [Stripe](providers/stripe/) (16), [GitHub](providers/github/) (17), [Microsoft Graph](providers/microsoft/) (15), [Notion](providers/notion/) (6)
 
-Click a logo for the provider's page: its policies, why each exists, and the provider docs they rest on. Providers with policies also have a machine-readable `policies.yaml`.
+**Guidance now, policies planned:** [Google Workspace](providers/google-workspace/), [Slack](providers/slack/), [HubSpot](providers/hubspot/), [Salesforce](providers/salesforce/), [AWS](providers/aws/)
+
+More providers are on the way. Each provider page lists its policies, why each exists, and the provider docs they rest on.
 
 ## Using the policies
 
