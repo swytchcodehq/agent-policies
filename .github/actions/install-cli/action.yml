@@ -42,7 +42,10 @@ runs:
         fi
         git init --quiet "$RUNNER_TEMP/swytchcode-cli"
         cd "$RUNNER_TEMP/swytchcode-cli"
-        git fetch --quiet --depth 1 https://gitlab.com/swytchcode/cli.git "$CLI_COMMIT"
+        if ! GIT_TERMINAL_PROMPT=0 git fetch --quiet --depth 1 https://gitlab.com/swytchcode/cli.git "$CLI_COMMIT"; then
+          echo "::error::Can't fetch the CLI source from https://gitlab.com/swytchcode/cli - its code has to be readable without signing in. Or set CLI_VERSION to a swytchcode npm release with 'policy lint'."
+          exit 1
+        fi
         git -c advice.detachedHead=false checkout --quiet FETCH_HEAD
 
     - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0

@@ -58,7 +58,7 @@ Without the token the job still publishes the GitHub Release, and warns that it 
 
 ### Repo settings
 
-- Once a swytchcode npm release has `policy lint` and `policy release`, set `CLI_VERSION` to it in `check.yml`, `drift.yml` and `release.yml`. Until then the workflows build the CLI from the commit in `CLI_COMMIT`, from https://gitlab.com/swytchcode/cli.
+- Once a swytchcode npm release has `policy lint` and `policy release`, set `CLI_VERSION` to it in `check.yml`, `drift.yml` and `release.yml`. Until then the workflows build the CLI from the commit in `CLI_COMMIT`, from https://gitlab.com/swytchcode/cli, which works only if that repo's code is readable without signing in.
 - Protect `v*` tags so only maintainers can push them.
 - Make the `check` job required on `main`.
 
