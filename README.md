@@ -44,23 +44,12 @@ Click a logo for the provider's page: its policies, why each exists, and the pro
 
 Works with Claude Code, Codex, Hermes, OpenClaw, LangGraph and any other agent that can read a skill. The skill, [SKILL.md](SKILL.md), has the agent check each API call against the policies before making it.
 
-Install it with one command:
+Install it with one prompt to your agent:
 
 ```sh
-# Claude Code
-curl -fsSL --create-dirs -o ~/.claude/skills/api-agent-policies/SKILL.md https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md
-
-# Codex
-curl -fsSL --create-dirs -o ~/.agents/skills/api-agent-policies/SKILL.md https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md
-
-# OpenClaw
-curl -fsSL --create-dirs -o ~/.openclaw/workspace/skills/api-agent-policies/SKILL.md https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md
-
-# Hermes
-hermes skills install https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md
+Install the agent skill at https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md
 ```
-
-Or ask your agent: *"Install the agent skill at https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md"*. For LangGraph and other frameworks without skills, pass the file's text as the agent's system prompt.
+For LangGraph and other frameworks without skills, pass the file's text as the agent's system prompt.
 
 ### With Swytchcode
 
