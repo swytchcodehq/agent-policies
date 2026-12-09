@@ -112,6 +112,10 @@ jobs:
           status=0
           for file in providers/*/policies.yaml; do
             provider=$(basename "$(dirname "$file")")
+            if [ "$(P="$provider" yq -r '.[strenv(P)].specs != null' "$RUNNER_TEMP/specs.yaml")" = "true" ]; then
+              echo "::notice file=$file::$provider has several specs and policy lint takes one, so only the tests check this file"
+              continue
+            fi
             url=$(P="$provider" yq -r '.[strenv(P)].url // ""' "$RUNNER_TEMP/specs.yaml")
             sha=$(P="$provider" yq -r '.[strenv(P)].sha256 // ""' "$RUNNER_TEMP/specs.yaml")
             if [ -z "$url" ]; then

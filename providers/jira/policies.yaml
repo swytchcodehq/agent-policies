@@ -1,0 +1,194 @@
+format: 1
+provider: jira
+api_base: https://your-domain.atlassian.net
+spec: jira-cloud-platform swagger-v3 1001.0.0-SNAPSHOT-680c8d01 (2026-12-02)
+policies:
+  - id: deleting-issues-needs-approval
+    title: Deleting an issue needs approval
+    why: The issue goes for everyone, and with deleteSubtasks so do its subtasks. The API has no call to restore it.
+    risk: high
+    match:
+      - method: DELETE
+        path: /rest/api/3/issue/{issueIdOrKey}
+    action: require_approval
+    examples:
+      - call: DELETE /rest/api/3/issue/PROJ-123
+        expect: require_approval
+      - call: PUT /rest/api/3/issue/PROJ-123
+        body: { fields: { summary: New summary } }
+        expect: allowed
+
+  - id: bulk-issue-deletes-are-denied
+    title: Bulk issue deletes are denied
+    why: One call deletes up to 1,000 issues. A person should do that in Jira, where they can see what they are deleting.
+    risk: critical
+    match:
+      - method: POST
+        path: /rest/api/3/bulk/issues/delete
+    action: deny
+    examples:
+      - call: POST /rest/api/3/bulk/issues/delete
+        body: { selectedIssueIdsOrKeys: [PROJ-1, PROJ-2] }
+        expect: deny
+      - call: GET /rest/api/3/bulk/queue/10000
+        expect: allowed
+
+  - id: bulk-issue-changes-need-approval
+    title: Bulk edits, moves and transitions need approval
+    why: One call changes up to 1,000 issues, and moving issues between projects can change who can see them.
+    risk: high
+    match:
+      - method: POST
+        path: /rest/api/3/bulk/issues/fields
+      - method: POST
+        path: /rest/api/3/bulk/issues/move
+      - method: POST
+        path: /rest/api/3/bulk/issues/transition
+    action: require_approval
+    examples:
+      - call: POST /rest/api/3/bulk/issues/transition
+        expect: require_approval
+      - call: POST /rest/api/3/bulk/issues/move
+        expect: require_approval
+      - call: POST /rest/api/3/bulk/issues/watch
+        expect: allowed
+
+  - id: deleting-projects-needs-approval
+    title: Deleting a project needs approval
+    why: A project holds all of its issues, boards and settings, and every person working in it loses them.
+    risk: critical
+    match:
+      - method: DELETE
+        path: /rest/api/3/project/{projectIdOrKey}
+      - method: POST
+        path: /rest/api/3/project/{projectIdOrKey}/delete
+    action: require_approval
+    examples:
+      - call: DELETE /rest/api/3/project/PROJ
+        expect: require_approval
+      - call: POST /rest/api/3/project/PROJ/delete
+        expect: require_approval
+      - call: GET /rest/api/3/project/PROJ
+        expect: allowed
+
+  - id: permission-scheme-changes-need-approval
+    title: Changing permission schemes needs approval
+    why: A permission scheme decides who can browse, edit, delete and administer every project that uses it.
+    risk: high
+    match:
+      - method: POST
+        path: /rest/api/3/permissionscheme
+      - method: PUT
+        path: /rest/api/3/permissionscheme/{schemeId}
+      - method: DELETE
+        path: /rest/api/3/permissionscheme/{schemeId}
+      - method: POST
+        path: /rest/api/3/permissionscheme/{schemeId}/permission
+      - method: DELETE
+        path: /rest/api/3/permissionscheme/{schemeId}/permission/{permissionId}
+    action: require_approval
+    examples:
+      - call: POST /rest/api/3/permissionscheme/10000/permission
+        body: { holder: { type: group, parameter: jira-users }, permission: ADMINISTER_PROJECTS }
+        expect: require_approval
+      - call: GET /rest/api/3/permissionscheme/10000
+        expect: allowed
+
+  - id: issue-security-changes-need-approval
+    title: Changing issue security needs approval
+    why: Issue security levels hide issues from everyone outside them. Changing a scheme or its members can expose confidential issues or hide them from the people working on them.
+    risk: high
+    match:
+      - method: PUT
+        path: /rest/api/3/issuesecurityschemes/{id}
+      - method: DELETE
+        path: /rest/api/3/issuesecurityschemes/{schemeId}
+      - method: PUT
+        path: /rest/api/3/issuesecurityschemes/project
+      - method: PUT
+        path: /rest/api/3/issuesecurityschemes/{schemeId}/level/{levelId}/member
+      - method: DELETE
+        path: /rest/api/3/issuesecurityschemes/{schemeId}/level/{levelId}/member/{memberId}
+      - method: DELETE
+        path: /rest/api/3/issuesecurityschemes/{schemeId}/level/{levelId}
+    action: require_approval
+    examples:
+      - call: PUT /rest/api/3/issuesecurityschemes/10000/level/10001/member
+        expect: require_approval
+      - call: PUT /rest/api/3/issuesecurityschemes/project
+        body: { projectId: "10000", schemeId: "10001" }
+        expect: require_approval
+      - call: GET /rest/api/3/issuesecurityschemes/10000
+        expect: allowed
+
+  - id: access-changes-need-approval
+    title: Changing group membership or project roles needs approval
+    why: Groups and project roles carry permissions, so adding someone gives them access, and removing someone takes it away.
+    risk: high
+    match:
+      - method: POST
+        path: /rest/api/3/group/user
+      - method: DELETE
+        path: /rest/api/3/group/user
+      - method: POST
+        path: /rest/api/3/project/{projectIdOrKey}/role/{id}
+      - method: PUT
+        path: /rest/api/3/project/{projectIdOrKey}/role/{id}
+      - method: DELETE
+        path: /rest/api/3/project/{projectIdOrKey}/role/{id}
+    action: require_approval
+    examples:
+      - call: POST /rest/api/3/group/user
+        body: { accountId: 5b10ac8d82e05b22cc7d4ef5 }
+        expect: require_approval
+      - call: POST /rest/api/3/project/PROJ/role/10002
+        body: { user: [5b10ac8d82e05b22cc7d4ef5] }
+        expect: require_approval
+      - call: GET /rest/api/3/project/PROJ/role/10002
+        expect: allowed
+
+  - id: deleting-users-needs-approval
+    title: Removing a user from Jira needs approval
+    why: The person loses access to Jira on the site. Their Atlassian account stays.
+    risk: high
+    match:
+      - method: DELETE
+        path: /rest/api/3/user
+    action: require_approval
+    examples:
+      - call: DELETE /rest/api/3/user
+        expect: require_approval
+      - call: GET /rest/api/3/user
+        expect: allowed
+
+  - id: issue-notifications-are-logged
+    title: Sending issue notifications is logged
+    why: The call emails the people or groups it names about an issue.
+    risk: low
+    match:
+      - method: POST
+        path: /rest/api/3/issue/{issueIdOrKey}/notify
+    action: log
+    examples:
+      - call: POST /rest/api/3/issue/PROJ-123/notify
+        body: { subject: Please review, to: { reporter: true } }
+        expect: log
+      - call: GET /rest/api/3/issue/PROJ-123
+        expect: allowed
+
+  - id: webhook-registration-needs-approval
+    title: Registering or deleting webhooks needs approval
+    why: A webhook sends issue data to the URL it names whenever its events happen. Deleting one stops the app hearing about changes.
+    risk: medium
+    match:
+      - method: POST
+        path: /rest/api/3/webhook
+      - method: DELETE
+        path: /rest/api/3/webhook
+    action: require_approval
+    examples:
+      - call: POST /rest/api/3/webhook
+        body: { url: https://example.com/hook, webhooks: [{ events: [jira:issue_created], jqlFilter: project = PROJ }] }
+        expect: require_approval
+      - call: GET /rest/api/3/webhook
+        expect: allowed

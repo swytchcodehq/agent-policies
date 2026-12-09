@@ -10,7 +10,7 @@ import functools
 import pytest
 
 from engine import load, provider_files
-from openapi import fetch, pinned
+from openapi import fetch, pins
 
 FILES = provider_files()
 
@@ -38,8 +38,8 @@ def _fits(value, types):
 
 @pytest.mark.parametrize("path", FILES, ids=lambda f: f.parent.name)
 def test_provider_has_a_pinned_spec(path):
-    pin = pinned().get(path.parent.name, {})
-    assert pin.get("url") and pin.get("sha256"), "a maintainer adds the provider's spec to tests/specs.yaml"
+    found = pins(path.parent.name)
+    assert all(pin.get("url") and pin.get("sha256") for pin in found), "a maintainer adds the provider's spec to tests/specs.yaml"
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda f: f.parent.name)

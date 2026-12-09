@@ -23,7 +23,7 @@ SKILL.md                             A skill that teaches an agent to follow the
 4. If the count changes, update the providers table and the badges in the root README.
 5. Run the tests, then open a pull request.
 
-A new provider needs its OpenAPI 3 spec pinned in [tests/specs.yaml](tests/specs.yaml), by commit URL and sha256. A maintainer adds it in a separate pull request, because the tests read that file from `main`.
+A new provider needs its OpenAPI 3 spec pinned in [tests/specs.yaml](tests/specs.yaml), by commit URL and sha256. A provider that publishes one spec per API pins each one it uses under `specs`. A spec published only at an address whose content changes is pinned to a Wayback Machine copy. A maintainer adds it in a separate pull request, because the tests read that file from `main`.
 
 ## Tests
 

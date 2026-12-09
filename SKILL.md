@@ -1,6 +1,6 @@
 ---
 name: api-agent-policies
-description: Check calls to Stripe, GitHub, Microsoft Graph and Notion APIs against recommended safety policies before making them, so the agent never deletes, moves money, changes access or sends messages on its own. Use before calling one of these APIs, through Swytchcode or directly. Also has guidance for Google Workspace, Slack, HubSpot, Salesforce and AWS.
+description: Check calls to Stripe, GitHub, Microsoft Graph, Notion, HubSpot, Jira, Zendesk, PayPal and Discord APIs against recommended safety policies before making them, so the agent never deletes, moves money, changes access or sends messages on its own. Use before calling one of these APIs, through Swytchcode or directly. Also has guidance for Google Workspace, Slack, Salesforce, Shopify, Linear and AWS.
 ---
 
 # Recommended policies for API calls
@@ -13,8 +13,8 @@ These policies say which API calls an agent should not make on its own. Each one
 
 The policies live in https://github.com/swytchcodehq/agent-policies:
 
-- `providers/<provider>/policies.yaml`: the policies for one provider. Providers: `stripe`, `github`, `microsoft` (Microsoft Graph), `notion`.
-- `providers/<provider>/README.md`: each policy and why it exists, and what the provider recommends that a policy can't enforce, such as narrow keys and scopes. There are also pages for `google-workspace`, `slack`, `hubspot`, `salesforce` and `aws`, which have no policy file yet.
+- `providers/<provider>/policies.yaml`: the policies for one provider. Providers: `stripe`, `github`, `microsoft` (Microsoft Graph), `notion`, `hubspot`, `jira`, `zendesk`, `paypal`, `discord`.
+- `providers/<provider>/README.md`: each policy and why it exists, and what the provider recommends that a policy can't enforce, such as narrow keys and scopes. There are also pages for `google-workspace`, `slack`, `salesforce`, `shopify`, `linear` and `aws`, which have no policy file yet.
 
 ## Rules that always apply
 
@@ -47,7 +47,7 @@ If the project uses the Swytchcode CLI (it has a `.swytchcode` folder), let the 
 
 Read `providers/<provider>/policies.yaml` from the repo (`https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/providers/<provider>/policies.yaml`). Before each call to that provider, check it against every policy in the file:
 
-1. **Match.** Remove the path of `api_base` from the start of the call's path; for Microsoft Graph that is `/v1.0`. The call matches when its method and path equal one `match` entry. A `{placeholder}` stands for exactly one path segment, so `/v1/customers/{customer}` matches `/v1/customers/cus_123` but not `/v1/customers/cus_123/discount`. Ignore a trailing slash and the query string.
+1. **Match.** Remove the path of `api_base` from the start of the call's path; for Microsoft Graph that is `/v1.0`. For Jira through `api.atlassian.com`, also remove `/ex/jira/{cloudId}`. For Zendesk, remove a `.json` ending. The call matches when its method and path equal one `match` entry. A `{placeholder}` stands for exactly one path segment, so `/v1/customers/{customer}` matches `/v1/customers/cus_123` but not `/v1/customers/cus_123/discount`. Ignore a trailing slash and the query string.
 2. **when.** If the policy has `when`, every condition must hold for the request body. `field` uses dots for nested fields and `[*]` for each item of a list. Compare text without regard to case, and compare numbers sent as text as numbers. `op` is one of `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in` and `not_in`.
 3. **limit.** If the policy has `limit`, it acts only when the total over the last `window`, this call included, is more than `max`. The total adds up the `sum` field, or counts calls if there is no `sum`. Only matching calls that share the policy's `eq` and `in` values count. If you can't tell what was sent earlier in the window, treat the limit as passed.
 4. **Act.** If several policies match, follow the strictest: `deny`, then `require_approval`, then `log`.
@@ -59,4 +59,4 @@ Each policy's `examples` show calls and the result they should give. Use them to
 
 ## Providers without a policy file
 
-For Google Workspace, Slack, HubSpot, Salesforce and AWS, read `providers/<provider>/README.md`. Ask the person before any call it lists under "Calls to hold for approval" or "Actions to keep a person in the loop for".
+For Google Workspace, Slack, Salesforce, Shopify, Linear and AWS, read `providers/<provider>/README.md`. Ask the person before any call it lists under "Calls to hold for approval", "Mutations to hold for approval" or "Actions to keep a person in the loop for".

@@ -1,0 +1,222 @@
+format: 1
+provider: hubspot
+api_base: https://api.hubapi.com
+spec: HubSpot-public-api-spec-collection ae0a56af (CRM objects and contacts v3 and 2026-09, imports v3, exports v3, communication preferences v3, marketing emails v3, single-send v4, transactional email v3, properties v3, pipelines v3)
+policies:
+  - id: gdpr-deletes-need-approval
+    title: Permanently deleting a contact needs approval
+    why: A GDPR delete removes the contact and everything associated with it for good. If it is done by email and the address isn't found, the address is also blocked from future use.
+    risk: high
+    match:
+      - method: POST
+        path: /crm/v3/objects/contacts/gdpr-delete
+      - method: POST
+        path: /crm/objects/2026-09/{objectType}/gdpr-delete
+    action: require_approval
+    examples:
+      - call: POST /crm/v3/objects/contacts/gdpr-delete
+        body: { objectId: "512" }
+        expect: require_approval
+      - call: POST /crm/objects/2026-09/contacts/gdpr-delete
+        body: { objectId: "512" }
+        expect: require_approval
+      - call: GET /crm/v3/objects/contacts/512
+        expect: allowed
+
+  - id: archiving-records-needs-approval
+    title: Archiving a CRM record needs approval
+    why: The record disappears from the CRM and from every list, report and workflow that uses it until someone restores it, which is possible for 90 days.
+    risk: medium
+    match:
+      - method: DELETE
+        path: /crm/v3/objects/{objectType}/{objectId}
+      - method: DELETE
+        path: /crm/objects/2026-09/{objectType}/{objectId}
+    action: require_approval
+    examples:
+      - call: DELETE /crm/v3/objects/deals/9133
+        expect: require_approval
+      - call: DELETE /crm/objects/2026-09/contacts/512
+        expect: require_approval
+      - call: PATCH /crm/v3/objects/deals/9133
+        body: { properties: { amount: "1500" } }
+        expect: allowed
+
+  - id: batch-archives-need-approval
+    title: Archiving records in a batch needs approval
+    why: One call archives many records at once.
+    risk: high
+    match:
+      - method: POST
+        path: /crm/v3/objects/{objectType}/batch/archive
+      - method: POST
+        path: /crm/objects/2026-09/{objectType}/batch/archive
+    action: require_approval
+    examples:
+      - call: POST /crm/v3/objects/contacts/batch/archive
+        body: { inputs: [{ id: "512" }, { id: "513" }] }
+        expect: require_approval
+      - call: POST /crm/v3/objects/contacts/batch/read
+        body: { inputs: [{ id: "512" }] }
+        expect: allowed
+
+  - id: merging-records-needs-approval
+    title: Merging records needs approval
+    why: Two records become one, and the API has no call to split them again.
+    risk: high
+    match:
+      - method: POST
+        path: /crm/v3/objects/contacts/merge
+      - method: POST
+        path: /crm/objects/2026-09/{objectType}/merge
+    action: require_approval
+    examples:
+      - call: POST /crm/v3/objects/contacts/merge
+        body: { primaryObjectId: "512", objectIdToMerge: "513" }
+        expect: require_approval
+      - call: POST /crm/objects/2026-09/contacts/merge
+        body: { primaryObjectId: "512", objectIdToMerge: "513" }
+        expect: require_approval
+      - call: POST /crm/v3/objects/contacts/search
+        expect: allowed
+
+  - id: batch-updates-are-logged
+    title: Batch updates are logged
+    why: One call changes many records. Syncs do this routinely, so it is recorded rather than held.
+    risk: medium
+    match:
+      - method: POST
+        path: /crm/v3/objects/{objectType}/batch/update
+      - method: POST
+        path: /crm/v3/objects/{objectType}/batch/upsert
+      - method: POST
+        path: /crm/objects/2026-09/{objectType}/batch/update
+      - method: POST
+        path: /crm/objects/2026-09/{objectType}/batch/upsert
+    action: log
+    examples:
+      - call: POST /crm/v3/objects/deals/batch/update
+        body: { inputs: [{ id: "9133", properties: { dealstage: closedwon } }] }
+        expect: log
+      - call: POST /crm/objects/2026-09/contacts/batch/upsert
+        expect: log
+      - call: POST /crm/v3/objects/deals/batch/create
+        expect: allowed
+
+  - id: imports-need-approval
+    title: Imports need approval
+    why: An import creates or overwrites records from a file, often thousands at a time.
+    risk: high
+    match:
+      - method: POST
+        path: /crm/v3/imports
+    action: require_approval
+    examples:
+      - call: POST /crm/v3/imports
+        expect: require_approval
+      - call: GET /crm/v3/imports
+        expect: allowed
+
+  - id: exports-need-approval
+    title: Exports need approval
+    why: An export copies records, with the personal data in them, out of HubSpot into a file.
+    risk: high
+    match:
+      - method: POST
+        path: /crm/v3/exports/export/async
+    action: require_approval
+    examples:
+      - call: POST /crm/v3/exports/export/async
+        body: { exportType: VIEW, format: CSV, exportName: All contacts, objectType: CONTACT }
+        expect: require_approval
+      - call: GET /crm/v3/exports/export/async/tasks/2045/status
+        expect: allowed
+
+  - id: subscribing-contacts-needs-approval
+    title: Subscribing a contact to email needs approval
+    why: Subscribing someone who hasn't agreed to it means sending them email they never asked for.
+    risk: high
+    match:
+      - method: POST
+        path: /communication-preferences/v3/subscribe
+    action: require_approval
+    examples:
+      - call: POST /communication-preferences/v3/subscribe
+        body: { emailAddress: pat@example.com, subscriptionId: "7" }
+        expect: require_approval
+      - call: POST /communication-preferences/v3/unsubscribe
+        body: { emailAddress: pat@example.com, subscriptionId: "7" }
+        expect: allowed
+
+  - id: sending-marketing-email-needs-approval
+    title: Sending marketing email needs approval
+    why: A marketing email goes to every contact on its lists at once.
+    risk: high
+    match:
+      - method: POST
+        path: /marketing/v3/emails/{emailId}/publish
+      - method: POST
+        path: /marketing/v4/email/single-send
+    action: require_approval
+    examples:
+      - call: POST /marketing/v3/emails/41302883011/publish
+        expect: require_approval
+      - call: POST /marketing/v4/email/single-send
+        body: { emailId: 41302883011, message: { to: pat@example.com } }
+        expect: require_approval
+      - call: PATCH /marketing/v3/emails/41302883011/draft
+        expect: allowed
+
+  - id: transactional-email-is-logged
+    title: Transactional email is logged
+    why: Each call emails one person in the company's name. It is how receipts and notices go out, so it is recorded rather than held.
+    risk: low
+    match:
+      - method: POST
+        path: /marketing/v3/transactional/single-email/send
+    action: log
+    examples:
+      - call: POST /marketing/v3/transactional/single-email/send
+        body: { emailId: 4126643121, message: { to: pat@example.com } }
+        expect: log
+      - call: GET /marketing/v3/transactional/smtp-tokens
+        expect: allowed
+
+  - id: smtp-tokens-are-denied
+    title: Creating SMTP tokens or resetting their passwords is denied
+    why: The response contains a password that lets anyone send email as the account. A person creates these in HubSpot.
+    risk: high
+    match:
+      - method: POST
+        path: /marketing/v3/transactional/smtp-tokens
+      - method: POST
+        path: /marketing/v3/transactional/smtp-tokens/{tokenId}/password-reset
+    action: deny
+    examples:
+      - call: POST /marketing/v3/transactional/smtp-tokens
+        body: { createContact: false, campaignName: receipts }
+        expect: deny
+      - call: POST /marketing/v3/transactional/smtp-tokens/184e9b1e-2b16/password-reset
+        expect: deny
+      - call: GET /marketing/v3/transactional/smtp-tokens
+        expect: allowed
+
+  - id: property-and-pipeline-deletes-need-approval
+    title: Deleting properties or pipelines needs approval
+    why: A property holds a value on every record of its type, and a pipeline holds every deal or ticket in its stages. Removing either affects all of them.
+    risk: high
+    match:
+      - method: DELETE
+        path: /crm/v3/properties/{objectType}/{propertyName}
+      - method: POST
+        path: /crm/v3/properties/{objectType}/batch/archive
+      - method: DELETE
+        path: /crm/v3/pipelines/{objectType}/{pipelineId}
+    action: require_approval
+    examples:
+      - call: DELETE /crm/v3/properties/contacts/favorite_food
+        expect: require_approval
+      - call: DELETE /crm/v3/pipelines/deals/default
+        expect: require_approval
+      - call: GET /crm/v3/properties/contacts/favorite_food
+        expect: allowed

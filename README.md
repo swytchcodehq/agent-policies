@@ -3,8 +3,8 @@
 **Default safety policies for AI agents using APIs.**
 
 [![Tests](https://github.com/swytchcodehq/agent-policies/actions/workflows/check.yml/badge.svg)](https://github.com/swytchcodehq/agent-policies/actions/workflows/check.yml)
-![Policies](https://img.shields.io/badge/policies-54-blue)
-![Examples](https://img.shields.io/badge/examples-139-blue)
+![Policies](https://img.shields.io/badge/policies-115-blue)
+![Examples](https://img.shields.io/badge/examples-292-blue)
 [![License](https://img.shields.io/github/license/swytchcodehq/agent-policies)](LICENSE)
 
 AI agents can read data, move money, change records, delete resources and change permissions through APIs. This repository recommends what agents should not do on their own.
@@ -21,9 +21,9 @@ Calls that no policy covers are allowed.
 
 <p align="center"><img src="providers.svg" alt="Stripe, GitHub, Microsoft, Notion, Google, Slack, AWS, Salesforce, HubSpot, Shopify, Jira, Linear, Zendesk, PayPal, Discord and many more" width="100%"></p>
 
-**Policies available:** [Stripe](providers/stripe/) (16), [GitHub](providers/github/) (17), [Microsoft Graph](providers/microsoft/) (15), [Notion](providers/notion/) (6)
+**Policies available:** [Stripe](providers/stripe/) (16), [GitHub](providers/github/) (17), [Microsoft Graph](providers/microsoft/) (15), [Notion](providers/notion/) (6), [HubSpot](providers/hubspot/) (12), [Jira](providers/jira/) (10), [Zendesk](providers/zendesk/) (14), [PayPal](providers/paypal/) (11), [Discord](providers/discord/) (14)
 
-**Guidance now, policies planned:** [Google Workspace](providers/google-workspace/), [Slack](providers/slack/), [HubSpot](providers/hubspot/), [Salesforce](providers/salesforce/), [AWS](providers/aws/)
+**Guidance now, policies planned:** [Google Workspace](providers/google-workspace/), [Slack](providers/slack/), [Salesforce](providers/salesforce/), [Shopify](providers/shopify/), [Linear](providers/linear/), [AWS](providers/aws/)
 
 More providers are on the way. Each provider page lists its policies, why each exists, and the provider docs they rest on.
 

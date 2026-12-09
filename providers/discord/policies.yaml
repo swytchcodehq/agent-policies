@@ -1,0 +1,238 @@
+format: 1
+provider: discord
+api_base: https://discord.com/api/v10
+spec: discord-api-spec 654230017d (API v10)
+policies:
+  - id: bans-need-approval
+    title: Banning a member needs approval
+    why: A ban removes the person from the server and stops them rejoining, and can delete their recent messages.
+    risk: high
+    match:
+      - method: PUT
+        path: /guilds/{guild_id}/bans/{user_id}
+    action: require_approval
+    examples:
+      - call: PUT /guilds/613425648685547541/bans/80351110224678912
+        body: { delete_message_seconds: 86400 }
+        expect: require_approval
+      - call: GET /guilds/613425648685547541/bans/80351110224678912
+        expect: allowed
+
+  - id: bulk-bans-are-denied
+    title: Bulk bans are denied
+    why: One call bans up to 200 people. Removing that many members is a decision for a moderator, made outside the agent.
+    risk: critical
+    match:
+      - method: POST
+        path: /guilds/{guild_id}/bulk-ban
+    action: deny
+    examples:
+      - call: POST /guilds/613425648685547541/bulk-ban
+        body: { user_ids: ["80351110224678912", "80351110224678913"] }
+        expect: deny
+      - call: GET /guilds/613425648685547541/bans
+        expect: allowed
+
+  - id: pruning-members-is-denied
+    title: Pruning members is denied
+    why: A prune removes every member who has been inactive for the chosen number of days, in one call.
+    risk: critical
+    match:
+      - method: POST
+        path: /guilds/{guild_id}/prune
+    action: deny
+    examples:
+      - call: POST /guilds/613425648685547541/prune
+        body: { days: 7 }
+        expect: deny
+      - call: GET /guilds/613425648685547541/prune
+        expect: allowed
+
+  - id: kicking-members-needs-approval
+    title: Removing a member needs approval
+    why: The person loses access to the server and its channels until someone invites them back.
+    risk: high
+    match:
+      - method: DELETE
+        path: /guilds/{guild_id}/members/{user_id}
+    action: require_approval
+    examples:
+      - call: DELETE /guilds/613425648685547541/members/80351110224678912
+        expect: require_approval
+      - call: GET /guilds/613425648685547541/members/80351110224678912
+        expect: allowed
+
+  - id: member-changes-need-approval
+    title: Changing a member's roles, timeout or voice state needs approval
+    why: One call can time a member out, mute them, move them, rename them or change their roles, and with them what they can do.
+    risk: medium
+    match:
+      - method: PATCH
+        path: /guilds/{guild_id}/members/{user_id}
+      - method: PUT
+        path: /guilds/{guild_id}/members/{user_id}/roles/{role_id}
+    action: require_approval
+    examples:
+      - call: PATCH /guilds/613425648685547541/members/80351110224678912
+        body: { communication_disabled_until: "2026-12-11T00:00:00Z" }
+        expect: require_approval
+      - call: PUT /guilds/613425648685547541/members/80351110224678912/roles/41771983423143936
+        expect: require_approval
+      - call: GET /guilds/613425648685547541/members/80351110224678912
+        expect: allowed
+
+  - id: role-and-permission-changes-need-approval
+    title: Creating, changing or deleting roles and channel permissions needs approval
+    why: Roles and permission overwrites decide who can read, post, moderate or administer. One role with Administrator bypasses every channel's overwrites.
+    risk: high
+    match:
+      - method: POST
+        path: /guilds/{guild_id}/roles
+      - method: PATCH
+        path: /guilds/{guild_id}/roles
+      - method: PATCH
+        path: /guilds/{guild_id}/roles/{role_id}
+      - method: DELETE
+        path: /guilds/{guild_id}/roles/{role_id}
+      - method: PUT
+        path: /channels/{channel_id}/permissions/{overwrite_id}
+      - method: DELETE
+        path: /channels/{channel_id}/permissions/{overwrite_id}
+    action: require_approval
+    examples:
+      - call: POST /guilds/613425648685547541/roles
+        body: { name: helpers, permissions: "8" }
+        expect: require_approval
+      - call: PUT /channels/41771983423143937/permissions/41771983423143936
+        body: { type: 0, allow: "1024" }
+        expect: require_approval
+      - call: GET /guilds/613425648685547541/roles
+        expect: allowed
+
+  - id: deleting-channels-needs-approval
+    title: Deleting a channel needs approval
+    why: The channel goes for everyone who uses it, and the API has no call to bring it back.
+    risk: high
+    match:
+      - method: DELETE
+        path: /channels/{channel_id}
+    action: require_approval
+    examples:
+      - call: DELETE /channels/41771983423143937
+        expect: require_approval
+      - call: GET /channels/41771983423143937
+        expect: allowed
+
+  - id: bulk-message-deletes-need-approval
+    title: Deleting many messages at once needs approval
+    why: One call deletes up to 100 messages, usually other people's.
+    risk: medium
+    match:
+      - method: POST
+        path: /channels/{channel_id}/messages/bulk-delete
+    action: require_approval
+    examples:
+      - call: POST /channels/41771983423143937/messages/bulk-delete
+        body: { messages: ["1111", "2222"] }
+        expect: require_approval
+      - call: GET /channels/41771983423143937/messages
+        expect: allowed
+
+  - id: opening-dms-is-logged
+    title: Opening a direct message with a user is logged
+    why: A DM reaches a person outside the server's channels, where moderators can't see it.
+    risk: low
+    match:
+      - method: POST
+        path: /users/@me/channels
+    action: log
+    examples:
+      - call: POST /users/@me/channels
+        body: { recipient_id: "80351110224678912" }
+        expect: log
+      - call: GET /users/@me/channels
+        expect: allowed
+
+  - id: webhook-changes-need-approval
+    title: Creating, changing or deleting webhooks needs approval
+    why: Anyone with a webhook's URL can post into its channel without signing in, under any name and avatar.
+    risk: medium
+    match:
+      - method: POST
+        path: /channels/{channel_id}/webhooks
+      - method: PATCH
+        path: /webhooks/{webhook_id}
+      - method: DELETE
+        path: /webhooks/{webhook_id}
+    action: require_approval
+    examples:
+      - call: POST /channels/41771983423143937/webhooks
+        body: { name: alerts }
+        expect: require_approval
+      - call: DELETE /webhooks/223704706495545344
+        expect: require_approval
+      - call: GET /channels/41771983423143937/webhooks
+        expect: allowed
+
+  - id: invites-are-logged
+    title: Creating invites is logged
+    why: An invite lets people outside the server join it, for as long and as many times as the invite allows.
+    risk: low
+    match:
+      - method: POST
+        path: /channels/{channel_id}/invites
+    action: log
+    examples:
+      - call: POST /channels/41771983423143937/invites
+        body: { max_age: 86400, max_uses: 1 }
+        expect: log
+      - call: GET /channels/41771983423143937/invites
+        expect: allowed
+
+  - id: server-settings-need-approval
+    title: Changing server settings needs approval
+    why: Server settings include the verification level new members must meet, the explicit content filter and the channels for rules and system messages.
+    risk: high
+    match:
+      - method: PATCH
+        path: /guilds/{guild_id}
+    action: require_approval
+    examples:
+      - call: PATCH /guilds/613425648685547541
+        body: { verification_level: 0 }
+        expect: require_approval
+      - call: GET /guilds/613425648685547541
+        expect: allowed
+
+  - id: automod-changes-need-approval
+    title: Changing or deleting AutoMod rules needs approval
+    why: AutoMod rules are the server's own protection against spam and abuse; changing them can switch that protection off.
+    risk: high
+    match:
+      - method: PATCH
+        path: /guilds/{guild_id}/auto-moderation/rules/{rule_id}
+      - method: DELETE
+        path: /guilds/{guild_id}/auto-moderation/rules/{rule_id}
+    action: require_approval
+    examples:
+      - call: DELETE /guilds/613425648685547541/auto-moderation/rules/969707018069872670
+        expect: require_approval
+      - call: PATCH /guilds/613425648685547541/auto-moderation/rules/969707018069872670
+        body: { enabled: false }
+        expect: require_approval
+      - call: GET /guilds/613425648685547541/auto-moderation/rules/969707018069872670
+        expect: allowed
+
+  - id: removing-integrations-needs-approval
+    title: Removing an integration needs approval
+    why: Removing an integration takes a bot or connected service out of the server.
+    risk: medium
+    match:
+      - method: DELETE
+        path: /guilds/{guild_id}/integrations/{integration_id}
+    action: require_approval
+    examples:
+      - call: DELETE /guilds/613425648685547541/integrations/33590653072239123
+        expect: require_approval
+      - call: GET /guilds/613425648685547541/integrations
+        expect: allowed

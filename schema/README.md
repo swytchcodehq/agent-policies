@@ -131,7 +131,7 @@ examples:
 
 1. The file follows this format and `policy.schema.json`.
 2. Every example gives the result it expects.
-3. Every `match` path, and the method for it, exists in the provider's OpenAPI spec pinned in [tests/specs.yaml](../tests/specs.yaml).
+3. Every `match` path, and the method for it, exists in the provider's OpenAPI spec pinned in [tests/specs.yaml](../tests/specs.yaml), or in one of its specs if it has several.
 4. Every `when` field and `limit` sum field exists in the request body of every matched endpoint, with a type that fits the value.
 5. A changed policy doesn't become weaker without a reviewer agreeing to it. Weaker means a narrower match, a higher threshold or a milder action.
 6. The provider's `README.md` lists every policy in the file with the same action, and says what each is based on. The README isn't part of the format: readers of policy files never need it.

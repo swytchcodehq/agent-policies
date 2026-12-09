@@ -1,9 +1,12 @@
 """Reading a provider's pinned OpenAPI 3 spec: its paths, methods and request fields.
 
 Specs are pinned in tests/specs.yaml by URL and sha256. Each is downloaded
-once into .spec-cache/ and refused if its sha256 doesn't match.
+once into .spec-cache/ and refused if its sha256 doesn't match. A provider
+whose API is published as several specs pins each one, and a call has to be in
+one of them.
 """
 
+import gzip
 import hashlib
 import json
 import os
@@ -22,14 +25,23 @@ def pinned():
     return yaml.safe_load((ROOT / "tests" / "specs.yaml").read_text()) or {}
 
 
-def fetch(provider):
-    pin = pinned()[provider]
-    path = CACHE / f"{provider}-{pin['sha256'][:12]}"
+def pins(provider):
+    """A provider's pinned specs: one entry, or each entry under specs."""
+    entry = pinned().get(provider) or {}
+    return entry["specs"] if "specs" in entry else [entry]
+
+
+def download(pin, name):
+    path = CACHE / f"{name}-{pin['sha256'][:12]}"
     if not path.exists():
         CACHE.mkdir(parents=True, exist_ok=True)
         with urllib.request.urlopen(pin["url"], timeout=120) as r:
             path.write_bytes(r.read())
     data = path.read_bytes()
+    # Some hosts send the file gzip-encoded whether or not it was asked for.
+    # The sha256 is of the file itself, so every HTTP client gets the same one.
+    if data[:2] == b"\x1f\x8b":
+        data = gzip.decompress(data)
     got = hashlib.sha256(data).hexdigest()
     if got != pin["sha256"]:
         path.unlink()
@@ -37,10 +49,38 @@ def fetch(provider):
     return Spec(data)
 
 
+def fetch(provider):
+    found = pins(provider)
+    return Specs([download(pin, provider if len(found) == 1 else f"{provider}-{i}") for i, pin in enumerate(found)])
+
+
+class Specs:
+    """Several specs read as one: a call is known if any of them has it."""
+
+    def __init__(self, specs):
+        self.specs = specs
+
+    def methods(self, path):
+        return set().union(*(s.methods(path) for s in self.specs))
+
+    def field(self, method, path, field):
+        """The field in the first spec that has the call, or None."""
+        for s in self.specs:
+            if method in s.methods(path):
+                return s.field(method, path, field)
+        return None
+
+
+class _Loader(getattr(yaml, "CSafeLoader", yaml.SafeLoader)):
+    """Safe YAML, reading a bare = as the text "=", as YAML 1.2 does."""
+
+
+_Loader.add_constructor("tag:yaml.org,2002:value", lambda loader, node: loader.construct_scalar(node))
+
+
 class Spec:
     def __init__(self, data):
-        loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
-        self.doc = json.loads(data) if data.lstrip()[:1] == b"{" else yaml.load(data, Loader=loader)
+        self.doc = json.loads(data) if data.lstrip()[:1] == b"{" else yaml.load(data, Loader=_Loader)
         assert str(self.doc.get("openapi", "")).startswith("3"), "only OpenAPI 3 specs can be read"
         self.paths = self.doc.get("paths", {})
 

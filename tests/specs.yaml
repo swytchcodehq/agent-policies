@@ -10,11 +10,71 @@
 #   url: https://raw.githubusercontent.com/stripe/openapi/<commit>/openapi/spec3.json
 #   sha256: <sha256 of the file at url>
 #   latest: https://raw.githubusercontent.com/stripe/openapi/master/openapi/spec3.json
+#
+# A provider that publishes its API as several specs lists each one under
+# specs, and every call a policy names has to be in one of them.
+#
+# A provider that publishes its spec only at an address whose content changes
+# is pinned to a Wayback Machine copy of that address, which never changes.
+# The sha256 is of the file itself, after any gzip encoding is removed.
+
+discord:
+  url: https://raw.githubusercontent.com/discord/discord-api-spec/654230017d4f5ee3e6a59a769ffc40cf61001e3f/specs/openapi.json
+  sha256: 33be28e715283003426be4666c0b558a53ce2e9a54f13217666304a2865048ba
+  latest: https://raw.githubusercontent.com/discord/discord-api-spec/main/specs/openapi.json
 
 github:
   url: https://raw.githubusercontent.com/github/rest-api-description/9fa2dcfc65b70d865e03c3b78d9a188d1cba4230/descriptions/api.github.com/api.github.com.json
   sha256: 3569161757f7f0d7d106438b17f07e118885349f0311cf608a287dacae69fd98
   latest: https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json
+
+# HubSpot publishes one spec per API. These are the ones the policies name,
+# in both the v3 and the date-versioned (2026-09) forms where both exist.
+hubspot:
+  specs:
+    - url: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/ae0a56af60bfe391f53824269671ebedeaf9eb2f/PublicApiSpecs/CRM/Objects/Rollouts/424/v3/objects.json
+      sha256: 9bdc858c65939bb9b5f604becd9b198afc42663f1449747db8b61c9ec29e6022
+      latest: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/main/PublicApiSpecs/CRM/Objects/Rollouts/424/v3/objects.json
+    - url: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/ae0a56af60bfe391f53824269671ebedeaf9eb2f/PublicApiSpecs/CRM/Contacts/Rollouts/424/v3/contacts.json
+      sha256: 5fa1fb2e04583157c34b5cd15d2d49fb91e0d69d8a942e7e1fce1d3a7b0d8100
+      latest: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/main/PublicApiSpecs/CRM/Contacts/Rollouts/424/v3/contacts.json
+    - url: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/ae0a56af60bfe391f53824269671ebedeaf9eb2f/PublicApiSpecs/CRM/Objects/Rollouts/424/2026-09/objects.json
+      sha256: 1cb7ca32e7a9ff224838f8c1f02a99104e509d651fc2524dfd16f77fdc9be9f9
+      latest: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/main/PublicApiSpecs/CRM/Objects/Rollouts/424/2026-09/objects.json
+    - url: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/ae0a56af60bfe391f53824269671ebedeaf9eb2f/PublicApiSpecs/CRM/Contacts/Rollouts/424/2026-09/contacts.json
+      sha256: f67bf5699a481ef85735c1846884f3c7c72ea85f858341de3499a90d9039f344
+      latest: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/main/PublicApiSpecs/CRM/Contacts/Rollouts/424/2026-09/contacts.json
+    - url: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/ae0a56af60bfe391f53824269671ebedeaf9eb2f/PublicApiSpecs/CRM/Imports/Rollouts/144903/v3/imports.json
+      sha256: eca5f1a46bded380143289787f2a305e749e15855d7829bf74cde835c966e8a8
+      latest: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/main/PublicApiSpecs/CRM/Imports/Rollouts/144903/v3/imports.json
+    - url: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/ae0a56af60bfe391f53824269671ebedeaf9eb2f/PublicApiSpecs/CRM/Exports/Rollouts/95922/v3/exports.json
+      sha256: 5eb89cf1ef6cc09587ab75da9586338be9a537349341b60bf004aca6bdcfad32
+      latest: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/main/PublicApiSpecs/CRM/Exports/Rollouts/95922/v3/exports.json
+    - url: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/ae0a56af60bfe391f53824269671ebedeaf9eb2f/PublicApiSpecs/Communication%20Preferences/Subscriptions/Rollouts/147906/v3/subscriptions.json
+      sha256: 477a7a2a723e1ed078eeeb78def36e8dd597b7f7245018e7b35787345c225261
+      latest: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/main/PublicApiSpecs/Communication%20Preferences/Subscriptions/Rollouts/147906/v3/subscriptions.json
+    - url: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/ae0a56af60bfe391f53824269671ebedeaf9eb2f/PublicApiSpecs/Marketing/Marketing%20Emails/Rollouts/145892/v3/marketingEmails.json
+      sha256: eed6e1a59846e0a5fd01f5cef03d387620df0822e011c0c143278e98e0c5b350
+      latest: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/main/PublicApiSpecs/Marketing/Marketing%20Emails/Rollouts/145892/v3/marketingEmails.json
+    - url: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/ae0a56af60bfe391f53824269671ebedeaf9eb2f/PublicApiSpecs/Marketing/Single-send/Rollouts/106894/v4/singlesend.json
+      sha256: 09597241e590f8f583e44967ebe8af378cce4ac7155e89dc710d052aa9823a31
+      latest: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/main/PublicApiSpecs/Marketing/Single-send/Rollouts/106894/v4/singlesend.json
+    - url: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/ae0a56af60bfe391f53824269671ebedeaf9eb2f/PublicApiSpecs/Marketing/Transactional%20Single%20Send/Rollouts/140892/v3/transactionalSingleSend.json
+      sha256: a0c42c5b74b2d022d6307e690ae5879c800c5a067d49ceec2b3ac13540cf1209
+      latest: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/main/PublicApiSpecs/Marketing/Transactional%20Single%20Send/Rollouts/140892/v3/transactionalSingleSend.json
+    - url: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/ae0a56af60bfe391f53824269671ebedeaf9eb2f/PublicApiSpecs/CRM/Properties/Rollouts/145899/v3/properties.json
+      sha256: 5b1a90b75b080ea89c006d647e6fb823eb9d59647ffa4ef3aa9b23e41b1f241d
+      latest: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/main/PublicApiSpecs/CRM/Properties/Rollouts/145899/v3/properties.json
+    - url: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/ae0a56af60bfe391f53824269671ebedeaf9eb2f/PublicApiSpecs/CRM/Pipelines/Rollouts/145896/v3/pipelines.json
+      sha256: 16037721d07be120a87509636da6285b7853028b0fb60c8eb8a8210761a6d315
+      latest: https://raw.githubusercontent.com/HubSpot/HubSpot-public-api-spec-collection/main/PublicApiSpecs/CRM/Pipelines/Rollouts/145896/v3/pipelines.json
+
+# Atlassian publishes the spec only at developer.atlassian.com, whose content
+# changes with every release, so this is the Wayback Machine copy of it.
+jira:
+  url: https://web.archive.org/web/20261202165121id_/https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json
+  sha256: 6959d1b5b20c5388a006d56fd33dff35634c82c652d53416b87cc61f135ce00a
+  latest: https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json
 
 microsoft:
   url: https://raw.githubusercontent.com/microsoftgraph/msgraph-metadata/060cc9c14be4c609042c96681794009353d936a6/openapi/v1.0/openapi.yaml
@@ -28,7 +88,39 @@ notion:
   sha256: d33548174dfc6ebad012fc73b1483532c7887d8c97fd6deb62d56c742e96baba
   latest: https://raw.githubusercontent.com/makenotion/notion-mcp-server/main/scripts/notion-openapi.json
 
+# PayPal publishes one spec per API.
+paypal:
+  specs:
+    - url: https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/90e8041ffe02d80c452d2b476bedd59a8d219bdc/openapi/payments_payment_v2.json
+      sha256: ecd8bc60e133bd4bc54de10daae3011a451e3a69e971ddf19c09213aa0f15c21
+      latest: https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/main/openapi/payments_payment_v2.json
+    - url: https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/90e8041ffe02d80c452d2b476bedd59a8d219bdc/openapi/payments_payouts_batch_v1.json
+      sha256: 2a86549e2e7e42e9f082d9e43051fe55b83ef19dea1f76cff549377756374cc0
+      latest: https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/main/openapi/payments_payouts_batch_v1.json
+    - url: https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/90e8041ffe02d80c452d2b476bedd59a8d219bdc/openapi/checkout_orders_v2.json
+      sha256: 14db0b9e0d7440e38595b823724599edc7ab8b7a2b41ac442463e81b7d477fd6
+      latest: https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/main/openapi/checkout_orders_v2.json
+    - url: https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/90e8041ffe02d80c452d2b476bedd59a8d219bdc/openapi/customer_disputes_v1.json
+      sha256: a72134c1a48d800f4da69d5c331b5b74ddde3eb71c97fc61c8e221f3aebf035f
+      latest: https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/main/openapi/customer_disputes_v1.json
+    - url: https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/90e8041ffe02d80c452d2b476bedd59a8d219bdc/openapi/billing_subscriptions_v1.json
+      sha256: ef9d5dd5d81fba9d951c2dba2d76cf958ab1cd9d0a2dc6b8415df7fac5829a8b
+      latest: https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/main/openapi/billing_subscriptions_v1.json
+    - url: https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/90e8041ffe02d80c452d2b476bedd59a8d219bdc/openapi/invoicing_v2.json
+      sha256: b38ec179b0a904eed50825cd0b456e788569dc3fdb6efd08e131751f7cc19f52
+      latest: https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/main/openapi/invoicing_v2.json
+    - url: https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/90e8041ffe02d80c452d2b476bedd59a8d219bdc/openapi/notifications_webhooks_v1.json
+      sha256: 4702a4c2601a087cdde7481f1b55800abb568906e50dde867bb958b4b25afecf
+      latest: https://raw.githubusercontent.com/paypal/paypal-rest-api-specifications/main/openapi/notifications_webhooks_v1.json
+
 stripe:
   url: https://raw.githubusercontent.com/stripe/openapi/c757c0df7074ac5167ada12f8e896057a4a62299/openapi/spec3.json
   sha256: 7cff4cc46d0654101a36a3302f7544640f5f73e4f3cad6f264f0e23c19fa1776
   latest: https://raw.githubusercontent.com/stripe/openapi/master/openapi/spec3.json
+
+# Zendesk publishes the spec only at developer.zendesk.com, whose content
+# changes with every release, so this is the Wayback Machine copy of it.
+zendesk:
+  url: https://web.archive.org/web/20261004192302id_/https://developer.zendesk.com/zendesk/oas.yaml
+  sha256: 3a477ea89b274f4d3731f1c7ff93dc93d4520de871ac759b06d3297798fd685d
+  latest: https://developer.zendesk.com/zendesk/oas.yaml

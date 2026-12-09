@@ -1,0 +1,207 @@
+format: 1
+provider: paypal
+api_base: https://api-m.paypal.com
+spec: paypal-rest-api-specifications 90e8041 (payments v2, payouts v1, checkout orders v2, disputes v1, subscriptions v1, invoicing v2, webhooks v1)
+policies:
+  - id: refunds-need-approval
+    title: Refunds need a person's approval
+    why: Money goes back to the buyer and leaves the merchant's balance.
+    risk: high
+    match:
+      - method: POST
+        path: /v2/payments/captures/{capture_id}/refund
+    action: require_approval
+    examples:
+      - call: POST /v2/payments/captures/2GG279541U471931P/refund
+        body: { amount: { value: "10.99", currency_code: USD } }
+        expect: require_approval
+      - call: GET /v2/payments/captures/2GG279541U471931P
+        expect: allowed
+
+  - id: payouts-need-approval
+    title: Payouts need a person's approval
+    why: A payout sends money to other people's PayPal accounts, and only items nobody has claimed yet can be cancelled.
+    risk: critical
+    match:
+      - method: POST
+        path: /v1/payments/payouts
+    action: require_approval
+    examples:
+      - call: POST /v1/payments/payouts
+        body: { sender_batch_header: { sender_batch_id: batch-1 }, items: [{ recipient_type: EMAIL, receiver: pat@example.com, amount: { value: "25.00", currency: USD } }] }
+        expect: require_approval
+      - call: GET /v1/payments/payouts/5UXD2E8A7EBQJ
+        expect: allowed
+
+  - id: voiding-authorizations-needs-approval
+    title: Voiding an authorized payment needs approval
+    why: A void cancels the hold on the buyer's funds, so the merchant can no longer capture that payment.
+    risk: medium
+    match:
+      - method: POST
+        path: /v2/payments/authorizations/{authorization_id}/void
+    action: require_approval
+    examples:
+      - call: POST /v2/payments/authorizations/0VF52814937998046/void
+        expect: require_approval
+      - call: GET /v2/payments/authorizations/0VF52814937998046
+        expect: allowed
+
+  - id: captures-are-logged
+    title: Capturing payments is logged
+    why: A capture takes the buyer's money. It is the normal end of a sale, so it is recorded rather than held.
+    risk: medium
+    match:
+      - method: POST
+        path: /v2/payments/authorizations/{authorization_id}/capture
+      - method: POST
+        path: /v2/checkout/orders/{id}/capture
+      - method: POST
+        path: /v1/billing/subscriptions/{id}/capture
+    action: log
+    examples:
+      - call: POST /v2/checkout/orders/5O190127TN364715T/capture
+        expect: log
+      - call: POST /v2/payments/authorizations/0VF52814937998046/capture
+        expect: log
+      - call: POST /v1/billing/subscriptions/I-BW452GLLEP1G/capture
+        body: { note: Outstanding balance, capture_type: OUTSTANDING_BALANCE, amount: { value: "10.00", currency_code: USD } }
+        expect: log
+      - call: GET /v2/checkout/orders/5O190127TN364715T
+        expect: allowed
+
+  - id: settling-disputes-needs-approval
+    title: Settling a dispute needs approval
+    why: Accepting a claim or making or accepting an offer commits the merchant to paying the buyer.
+    risk: high
+    match:
+      - method: POST
+        path: /v1/customer/disputes/{id}/accept-claim
+      - method: POST
+        path: /v1/customer/disputes/{id}/make-offer
+      - method: POST
+        path: /v1/customer/disputes/{id}/accept-offer
+    action: require_approval
+    examples:
+      - call: POST /v1/customer/disputes/PP-D-27803/accept-claim
+        body: { note: Full refund to the customer. }
+        expect: require_approval
+      - call: POST /v1/customer/disputes/PP-D-27803/make-offer
+        body: { note: Partial refund offered., offer_type: REFUND }
+        expect: require_approval
+      - call: GET /v1/customer/disputes/PP-D-27803
+        expect: allowed
+
+  - id: dispute-responses-need-approval
+    title: Answering a dispute needs approval
+    why: Evidence, appeals and messages become part of the case PayPal decides on, and can't be taken back once sent.
+    risk: medium
+    match:
+      - method: POST
+        path: /v1/customer/disputes/{id}/provide-evidence
+      - method: POST
+        path: /v1/customer/disputes/{id}/provide-supporting-info
+      - method: POST
+        path: /v1/customer/disputes/{id}/appeal
+      - method: POST
+        path: /v1/customer/disputes/{id}/send-message
+      - method: POST
+        path: /v1/customer/disputes/{id}/acknowledge-return-item
+    action: require_approval
+    examples:
+      - call: POST /v1/customer/disputes/PP-D-27803/provide-evidence
+        expect: require_approval
+      - call: POST /v1/customer/disputes/PP-D-27803/send-message
+        expect: require_approval
+      - call: GET /v1/customer/disputes/PP-D-27803
+        expect: allowed
+
+  - id: cancelling-subscriptions-needs-approval
+    title: Cancelling a subscription needs approval
+    why: The subscriber stops being billed and loses what they pay for. PayPal's API has no call to undo a cancellation.
+    risk: high
+    match:
+      - method: POST
+        path: /v1/billing/subscriptions/{id}/cancel
+    action: require_approval
+    examples:
+      - call: POST /v1/billing/subscriptions/I-BW452GLLEP1G/cancel
+        body: { reason: Not satisfied with the service }
+        expect: require_approval
+      - call: POST /v1/billing/subscriptions/I-BW452GLLEP1G/activate
+        expect: allowed
+
+  - id: subscription-changes-need-approval
+    title: Suspending or revising a subscription needs approval
+    why: Suspending stops service the subscriber pays for; revising changes their plan or quantity, and so what they are charged.
+    risk: medium
+    match:
+      - method: POST
+        path: /v1/billing/subscriptions/{id}/suspend
+      - method: POST
+        path: /v1/billing/subscriptions/{id}/revise
+    action: require_approval
+    examples:
+      - call: POST /v1/billing/subscriptions/I-BW452GLLEP1G/suspend
+        body: { reason: Item out of stock }
+        expect: require_approval
+      - call: POST /v1/billing/subscriptions/I-BW452GLLEP1G/revise
+        body: { quantity: "5" }
+        expect: require_approval
+      - call: GET /v1/billing/subscriptions/I-BW452GLLEP1G
+        expect: allowed
+
+  - id: plan-pricing-changes-need-approval
+    title: Changing a plan's prices needs approval
+    why: A new price applies to every subscriber on the plan, not just one customer.
+    risk: high
+    match:
+      - method: POST
+        path: /v1/billing/plans/{id}/update-pricing-schemes
+    action: require_approval
+    examples:
+      - call: POST /v1/billing/plans/P-5ML4271244454362WXNWU5NQ/update-pricing-schemes
+        body: { pricing_schemes: [{ billing_cycle_sequence: 1, pricing_scheme: { fixed_price: { value: "50", currency_code: USD } } }] }
+        expect: require_approval
+      - call: GET /v1/billing/plans/P-5ML4271244454362WXNWU5NQ
+        expect: allowed
+
+  - id: sending-invoices-needs-approval
+    title: Sending invoices and reminders needs approval
+    why: An invoice emails a customer asking them to pay, in the merchant's name.
+    risk: medium
+    match:
+      - method: POST
+        path: /v2/invoicing/invoices/{invoice_id}/send
+      - method: POST
+        path: /v2/invoicing/invoices/{invoice_id}/remind
+    action: require_approval
+    examples:
+      - call: POST /v2/invoicing/invoices/INV2-Z56S-5LLA-Q52L-CPZ5/send
+        body: { send_to_invoicer: true }
+        expect: require_approval
+      - call: POST /v2/invoicing/invoices/INV2-Z56S-5LLA-Q52L-CPZ5/remind
+        expect: require_approval
+      - call: POST /v2/invoicing/invoices
+        expect: allowed
+
+  - id: webhook-changes-need-approval
+    title: Creating, changing or deleting webhooks needs approval
+    why: A webhook sends payment events, with buyer details, to whatever URL it names. Deleting one silently stops the merchant's own systems hearing about payments.
+    risk: medium
+    match:
+      - method: POST
+        path: /v1/notifications/webhooks
+      - method: PATCH
+        path: /v1/notifications/webhooks/{webhook_id}
+      - method: DELETE
+        path: /v1/notifications/webhooks/{webhook_id}
+    action: require_approval
+    examples:
+      - call: POST /v1/notifications/webhooks
+        body: { url: https://example.com/hook, event_types: [{ name: PAYMENT.CAPTURE.COMPLETED }] }
+        expect: require_approval
+      - call: DELETE /v1/notifications/webhooks/0EH40505U7160970P
+        expect: require_approval
+      - call: GET /v1/notifications/webhooks
+        expect: allowed

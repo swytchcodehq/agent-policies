@@ -1,0 +1,283 @@
+format: 1
+provider: zendesk
+api_base: https://example.zendesk.com
+spec: zendesk-support-oas 2.0.0 (2026-10-04)
+policies:
+  - id: public-replies-need-approval
+    title: Public replies to customers need approval
+    why: A public comment is sent to the requester and everyone copied on the ticket, in the company's name.
+    risk: medium
+    match:
+      - method: PUT
+        path: /api/v2/tickets/{ticket_id}
+    when:
+      - field: ticket.comment.public
+        op: eq
+        value: true
+    action: require_approval
+    examples:
+      - call: PUT /api/v2/tickets/35436
+        body: { ticket: { comment: { body: Your refund is on its way., public: true } } }
+        expect: require_approval
+      - call: PUT /api/v2/tickets/35436
+        body: { ticket: { comment: { body: Checked the order history., public: false } } }
+        expect: allowed
+
+  - id: bulk-ticket-updates-need-approval
+    title: Updating or marking many tickets as spam at once needs approval
+    why: One call changes up to 100 tickets, and can send a reply to every requester on them.
+    risk: high
+    match:
+      - method: PUT
+        path: /api/v2/tickets/update_many
+      - method: PUT
+        path: /api/v2/tickets/mark_many_as_spam
+    action: require_approval
+    examples:
+      - call: PUT /api/v2/tickets/update_many
+        body: { ticket: { status: solved } }
+        expect: require_approval
+      - call: PUT /api/v2/tickets/mark_many_as_spam
+        expect: require_approval
+      - call: GET /api/v2/tickets/show_many
+        expect: allowed
+
+  - id: marking-spam-needs-approval
+    title: Marking a ticket as spam needs approval
+    why: The same call suspends the requester, not just the ticket.
+    risk: medium
+    match:
+      - method: PUT
+        path: /api/v2/tickets/{ticket_id}/mark_as_spam
+    action: require_approval
+    examples:
+      - call: PUT /api/v2/tickets/35436/mark_as_spam
+        expect: require_approval
+      - call: GET /api/v2/tickets/35436
+        expect: allowed
+
+  - id: deleting-tickets-needs-approval
+    title: Deleting tickets needs approval
+    why: Deleted tickets disappear from views and the customer's history until someone restores them, and a deleted ticket can then be deleted for good.
+    risk: medium
+    match:
+      - method: DELETE
+        path: /api/v2/tickets/{ticket_id}
+      - method: DELETE
+        path: /api/v2/tickets/destroy_many
+    action: require_approval
+    examples:
+      - call: DELETE /api/v2/tickets/35436
+        expect: require_approval
+      - call: DELETE /api/v2/tickets/destroy_many
+        expect: require_approval
+      - call: GET /api/v2/tickets/35436
+        expect: allowed
+
+  - id: permanent-ticket-deletes-need-approval
+    title: Permanently deleting tickets needs approval
+    why: Zendesk says this can't be undone.
+    risk: critical
+    match:
+      - method: DELETE
+        path: /api/v2/deleted_tickets/{ticket_id}
+      - method: DELETE
+        path: /api/v2/deleted_tickets/destroy_many
+    action: require_approval
+    examples:
+      - call: DELETE /api/v2/deleted_tickets/35436
+        expect: require_approval
+      - call: DELETE /api/v2/deleted_tickets/destroy_many
+        expect: require_approval
+      - call: PUT /api/v2/deleted_tickets/35436/restore
+        expect: allowed
+
+  - id: deleting-users-needs-approval
+    title: Deleting users needs approval
+    why: Zendesk deletes the user and their associated records, and says deleted users can't be recovered.
+    risk: high
+    match:
+      - method: DELETE
+        path: /api/v2/users/{user_id}
+      - method: DELETE
+        path: /api/v2/users/destroy_many
+    action: require_approval
+    examples:
+      - call: DELETE /api/v2/users/10045
+        expect: require_approval
+      - call: DELETE /api/v2/users/destroy_many
+        expect: require_approval
+      - call: GET /api/v2/users/10045
+        expect: allowed
+
+  - id: permanent-user-deletes-need-approval
+    title: Permanently deleting a user needs approval
+    why: All of the user's information is deleted and can't be recovered. It is also how data deletion requests are carried out, so a person should confirm it is that.
+    risk: critical
+    match:
+      - method: DELETE
+        path: /api/v2/deleted_users/{deleted_user_id}
+    action: require_approval
+    examples:
+      - call: DELETE /api/v2/deleted_users/10045
+        expect: require_approval
+      - call: GET /api/v2/deleted_users/10045
+        expect: allowed
+
+  - id: suspending-users-needs-approval
+    title: Suspending a user needs approval
+    why: A suspension blocks the user, on every channel or on the ones it names, until someone lifts it.
+    risk: medium
+    match:
+      - method: POST
+        path: /api/v2/users/{user_id}/suspension
+      - method: PUT
+        path: /api/v2/users/{user_id}/suspension
+    action: require_approval
+    examples:
+      - call: POST /api/v2/users/10045/suspension
+        expect: require_approval
+      - call: DELETE /api/v2/users/10045/suspension
+        expect: allowed
+
+  - id: staff-roles-need-approval
+    title: Making someone an agent or admin needs approval
+    why: Agents work on customers' tickets and see their personal data. Admins have every agent ability plus control of the account.
+    risk: high
+    match:
+      - method: POST
+        path: /api/v2/users
+      - method: PUT
+        path: /api/v2/users/{user_id}
+    when:
+      - field: user.role
+        op: in
+        value: [agent, admin]
+    action: require_approval
+    examples:
+      - call: PUT /api/v2/users/10045
+        body: { user: { role: admin } }
+        expect: require_approval
+      - call: POST /api/v2/users
+        body: { user: { name: Pat, email: pat@example.com, role: agent } }
+        expect: require_approval
+      - call: POST /api/v2/users
+        body: { user: { name: Pat, email: pat@example.com, role: end-user } }
+        expect: allowed
+
+  - id: merges-need-approval
+    title: Merging tickets, users or organizations needs approval
+    why: The API has no call to undo a merge. Merging organizations deletes the losing one, and Zendesk says it is irreversible.
+    risk: high
+    match:
+      - method: POST
+        path: /api/v2/tickets/{ticket_id}/merge
+      - method: PUT
+        path: /api/v2/users/{user_id}/merge
+      - method: POST
+        path: /api/v2/organizations/{organization_id}/merge
+    action: require_approval
+    examples:
+      - call: POST /api/v2/tickets/35436/merge
+        body: { ids: [35437] }
+        expect: require_approval
+      - call: POST /api/v2/organizations/361/merge
+        body: { organization_merge: { winner_id: 362 } }
+        expect: require_approval
+      - call: GET /api/v2/organizations/361
+        expect: allowed
+
+  - id: redaction-needs-approval
+    title: Redacting comment text needs approval
+    why: Zendesk says redaction is permanent, and nobody can see afterwards what was removed.
+    risk: medium
+    match:
+      - method: PUT
+        path: /api/v2/tickets/{ticket_id}/comments/{ticket_comment_id}/redact
+    action: require_approval
+    examples:
+      - call: PUT /api/v2/tickets/35436/comments/7201/redact
+        body: { text: 987-65-4320 }
+        expect: require_approval
+      - call: GET /api/v2/tickets/35436/comments
+        expect: allowed
+
+  - id: business-rule-changes-need-approval
+    title: Changing triggers and automations needs approval
+    why: Triggers and automations act on every ticket that meets their conditions, including emailing customers and changing assignees.
+    risk: medium
+    match:
+      - method: POST
+        path: /api/v2/triggers
+      - method: PUT
+        path: /api/v2/triggers/{trigger_id}
+      - method: DELETE
+        path: /api/v2/triggers/{trigger_id}
+      - method: PUT
+        path: /api/v2/triggers/update_many
+      - method: DELETE
+        path: /api/v2/triggers/destroy_many
+      - method: POST
+        path: /api/v2/automations
+      - method: PUT
+        path: /api/v2/automations/{automation_id}
+      - method: DELETE
+        path: /api/v2/automations/{automation_id}
+      - method: PUT
+        path: /api/v2/automations/update_many
+      - method: DELETE
+        path: /api/v2/automations/destroy_many
+    action: require_approval
+    examples:
+      - call: PUT /api/v2/triggers/25
+        body: { trigger: { active: false } }
+        expect: require_approval
+      - call: POST /api/v2/automations
+        expect: require_approval
+      - call: GET /api/v2/triggers
+        expect: allowed
+
+  - id: credential-creation-is-denied
+    title: Creating API tokens or OAuth client secrets is denied
+    why: The response holds a credential that can act for the account. Zendesk warns that API tokens can impersonate anyone in it, admins included.
+    risk: high
+    match:
+      - method: POST
+        path: /api/v2/api_tokens
+      - method: PUT
+        path: /api/v2/oauth/clients/{oauth_client_id}/generate_secret
+    action: deny
+    examples:
+      - call: POST /api/v2/api_tokens
+        body: { api_token: { description: agent } }
+        expect: deny
+      - call: PUT /api/v2/oauth/clients/223443/generate_secret
+        expect: deny
+      - call: GET /api/v2/api_tokens
+        expect: allowed
+
+  - id: incremental-exports-are-logged
+    title: Incremental exports are logged
+    why: An export pages through every ticket or user in the account, up to 1,000 per page, with their personal data.
+    risk: medium
+    match:
+      - method: GET
+        path: /api/v2/incremental/tickets
+      - method: GET
+        path: /api/v2/incremental/tickets/cursor
+      - method: GET
+        path: /api/v2/incremental/ticket_events
+      - method: GET
+        path: /api/v2/incremental/users
+      - method: GET
+        path: /api/v2/incremental/users/cursor
+      - method: GET
+        path: /api/v2/incremental/organizations
+    action: log
+    examples:
+      - call: GET /api/v2/incremental/tickets/cursor
+        expect: log
+      - call: GET /api/v2/incremental/users
+        expect: log
+      - call: GET /api/v2/tickets/35436
+        expect: allowed
