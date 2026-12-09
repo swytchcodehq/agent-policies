@@ -3,7 +3,7 @@
 # so a pull request can't bring its own spec. Only maintainers change it.
 # latest is where the provider publishes its newest spec.
 #
-# A policy file in policies/ can't pass CI until its provider is listed
+# A policy file in providers/ can't pass the tests until its provider is listed
 # here. An entry looks like this:
 #
 # stripe:

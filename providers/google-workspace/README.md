@@ -1,6 +1,6 @@
 # Google Workspace
 
-**No policy file yet.** Google describes the Workspace APIs (Gmail, Drive, Calendar, Docs, Sheets, Chat) in discovery documents, not OpenAPI 3, and each API has its own base URL. Policy files are checked against an OpenAPI 3 spec, one per file, so each Workspace API will get its own file once there is a spec CI can check it against. Until then, this page lists what to set up.
+**Status: planned. Guidance only, no machine-readable policies yet.** Google describes the Workspace APIs (Gmail, Drive, Calendar, Docs, Sheets, Chat) in discovery documents, not OpenAPI 3, and each API has its own base URL. Policy files are checked against an OpenAPI 3 spec, one per file, so each Workspace API will get its own file once there is a spec CI can check it against. Until then, this page lists what to set up.
 
 ## OAuth scopes and data use
 
@@ -26,7 +26,7 @@ Moving to the trash (`messages.trash`, `files.update` with `trashed: true`) can 
 
 A service account with domain-wide delegation can act as any user in the domain. Don't give an agent one. If you must, a Workspace administrator should limit it to the fewest scopes.
 
-## Sources
+## Official sources
 
 - [Workspace API User Data and Developer Policy](https://developers.google.com/workspace/workspace-api-user-data-developer-policy)
 - [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy)

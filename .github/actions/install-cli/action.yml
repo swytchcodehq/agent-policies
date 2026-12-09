@@ -1,23 +1,15 @@
 name: Install the Swytchcode CLI
-description: >-
-  Puts a pinned swytchcode CLI on PATH: the npm release named by version, or,
-  while version is empty, the CLI built from source at commit.
+description: Puts a pinned swytchcode npm release on PATH and checks it has the policy commands.
 
 inputs:
   version:
-    description: An npm release of swytchcode. Leave empty to build from source.
-    required: false
-    default: ""
-  commit:
-    description: The full commit of https://gitlab.com/swytchcode/cli to build when version is empty.
-    required: false
-    default: ""
+    description: An npm release of swytchcode, such as 2.29.0.
+    required: true
 
 runs:
   using: composite
   steps:
     - name: Install the npm release
-      if: inputs.version != ''
       shell: bash
       env:
         CLI_VERSION: ${{ inputs.version }}
@@ -28,43 +20,14 @@ runs:
         fi
         npm install --global --no-fund --no-audit "swytchcode@$CLI_VERSION"
 
-    - name: Fetch the CLI source
-      if: inputs.version == ''
-      shell: bash
-      env:
-        CLI_COMMIT: ${{ inputs.commit }}
-      run: |
-        # A full commit, not a branch or tag, so what is built can't change
-        # under a pinned workflow.
-        if ! printf '%s' "$CLI_COMMIT" | grep -Eq '^[0-9a-f]{40}$'; then
-          echo "::error::Set CLI_VERSION to a swytchcode release, or CLI_COMMIT to a full commit of https://gitlab.com/swytchcode/cli"
-          exit 1
-        fi
-        git init --quiet "$RUNNER_TEMP/swytchcode-cli"
-        cd "$RUNNER_TEMP/swytchcode-cli"
-        if ! GIT_TERMINAL_PROMPT=0 git fetch --quiet --depth 1 https://gitlab.com/swytchcode/cli.git "$CLI_COMMIT"; then
-          echo "::error::Can't fetch the CLI source from https://gitlab.com/swytchcode/cli - its code has to be readable without signing in. Or set CLI_VERSION to a swytchcode npm release with 'policy lint'."
-          exit 1
-        fi
-        git -c advice.detachedHead=false checkout --quiet FETCH_HEAD
-
-    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-      if: inputs.version == ''
-      with:
-        go-version-file: ${{ runner.temp }}/swytchcode-cli/go.mod
-        cache: false
-
-    - name: Build the CLI
-      if: inputs.version == ''
-      shell: bash
-      run: |
-        cd "$RUNNER_TEMP/swytchcode-cli"
-        mkdir -p "$RUNNER_TEMP/bin"
-        GOFLAGS=-mod=readonly go build -trimpath -o "$RUNNER_TEMP/bin/swytchcode" ./cmd/swytchcode
-        echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-
     - name: Check the CLI has the policy commands
       shell: bash
+      env:
+        CLI_VERSION: ${{ inputs.version }}
       run: |
-        swytchcode policy lint --help > /dev/null
-        swytchcode policy release --help > /dev/null
+        for cmd in lint release; do
+          if ! swytchcode policy "$cmd" --help >/dev/null 2>&1; then
+            echo "::error::swytchcode $CLI_VERSION has no 'policy $cmd' command. Set CLI_VERSION to a release that has it."
+            exit 1
+          fi
+        done

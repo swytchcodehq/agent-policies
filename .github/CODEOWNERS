@@ -1,9 +1,8 @@
-# Every change needs a maintainer's review. The rules policies are checked
-# against (specs, schema, scripts, CI) are maintainers' alone.
-*                       @swytchcodehq/policy-maintainers
-/policies/specs.yaml    @swytchcodehq/policy-maintainers
-/policies/schema.json   @swytchcodehq/policy-maintainers
-/policies/README.md     @swytchcodehq/policy-maintainers
-/scripts/               @swytchcodehq/policy-maintainers
-/skills/                @swytchcodehq/policy-maintainers
-/.github/               @swytchcodehq/policy-maintainers
+# Every change needs a maintainer's review. The checks policies are held to
+# (schema, pinned specs, tests, scripts, CI) are maintainers' alone.
+*                 @swytchcodehq/policy-maintainers
+/schema/          @swytchcodehq/policy-maintainers
+/tests/           @swytchcodehq/policy-maintainers
+/scripts/         @swytchcodehq/policy-maintainers
+/skills/          @swytchcodehq/policy-maintainers
+/.github/         @swytchcodehq/policy-maintainers

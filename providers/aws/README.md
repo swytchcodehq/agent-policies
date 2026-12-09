@@ -1,6 +1,6 @@
 # AWS
 
-**No policy file, and none planned in this format.** Most AWS APIs don't name the action in the path. EC2, IAM and STS send it as a query parameter (`?Action=TerminateInstances`), and many JSON APIs send it in an `X-Amz-Target` header to the path `/`. A policy file matches only the method and path, so it can't tell these actions apart. Use AWS's own controls, which are built for this.
+**Status: guidance only. No machine-readable policies, and none planned in this format.** Most AWS APIs don't name the action in the path. EC2, IAM and STS send it as a query parameter (`?Action=TerminateInstances`), and many JSON APIs send it in an `X-Amz-Target` header to the path `/`. A policy file matches only the method and path, so it can't tell these actions apart. Use AWS's own controls, which are built for this.
 
 ## Controls to use instead
 
@@ -15,7 +15,7 @@
 
 Delete and terminate actions, anything that makes data public (bucket policies, ACLs, snapshot sharing), security group changes, IAM changes, key policy changes, and actions that run up cost, such as launching large instances.
 
-## Sources
+## Official sources
 
 - [Security best practices in IAM](https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html)
 - [Temporary security credentials in IAM](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp.html)

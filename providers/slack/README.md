@@ -1,6 +1,6 @@
 # Slack
 
-**No policy file yet.** Slack's published Web API spec is OpenAPI 2 (Swagger), and policy files are checked against OpenAPI 3. A Slack file will follow once there is an OpenAPI 3 spec CI can check it against. The Web API is simple to match when it does: every method is its own path, such as `POST /api/chat.postMessage`.
+**Status: planned. Guidance only, no machine-readable policies yet.** Slack's published Web API spec is OpenAPI 2 (Swagger), and policy files are checked against OpenAPI 3. A Slack file will follow once there is an OpenAPI 3 spec CI can check it against. The Web API is simple to match when it does: every method is its own path, such as `POST /api/chat.postMessage`.
 
 ## Tokens and scopes
 
@@ -25,7 +25,7 @@ Slack rate-limits each method by tier and answers `429` with a `Retry-After` hea
 
 Slack's API terms and developer policy cover data use, retention and bulk messaging. They bind the app's developer; a per-call policy can't enforce them.
 
-## Sources
+## Official sources
 
 - [Web API methods](https://api.slack.com/methods)
 - [Scopes](https://api.slack.com/scopes)

@@ -13,8 +13,8 @@ These policies say which API calls an agent should not make on its own. Each one
 
 The policies live in https://github.com/swytchcodehq/agent-policies:
 
-- `policies/<provider>.yaml`: the policies for one provider. Providers: `stripe`, `github`, `microsoft` (Microsoft Graph), `notion`.
-- `guidelines/<provider>.md`: what the provider recommends that a policy can't enforce, such as narrow keys and scopes. There are also pages for `google-workspace`, `slack`, `hubspot`, `salesforce` and `aws`, which have no policy file yet.
+- `providers/<provider>/policies.yaml`: the policies for one provider. Providers: `stripe`, `github`, `microsoft` (Microsoft Graph), `notion`.
+- `providers/<provider>/README.md`: each policy and why it exists, and what the provider recommends that a policy can't enforce, such as narrow keys and scopes. There are also pages for `google-workspace`, `slack`, `hubspot`, `salesforce` and `aws`, which have no policy file yet.
 
 ## Rules that always apply
 
@@ -34,7 +34,7 @@ If the project uses the Swytchcode CLI (it has a `.swytchcode` folder), let the 
    Show the person the list and ask before adding. When they agree, run the same command with `--yes`.
    If no signed release is published yet, the command says so. Use the file from the repo instead. It isn't signed, and the CLI says so:
    ```
-   swytchcode policy add --from https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/policies/<provider>.yaml
+   swytchcode policy add --from https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/providers/<provider>/policies.yaml
    ```
    If the CLI says approvals can't work in this project yet, tell the person. Add `--approval-as-log` only if they agree: approval policies then only log calls.
 2. Make the provider's calls with `swytchcode exec`. Its exit code says what happened:
@@ -45,7 +45,7 @@ If the project uses the Swytchcode CLI (it has a `.swytchcode` folder), let the 
 
 ## Without Swytchcode
 
-Read `policies/<provider>.yaml` from the repo (`https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/policies/<provider>.yaml`). Before each call to that provider, check it against every policy in the file:
+Read `providers/<provider>/policies.yaml` from the repo (`https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/providers/<provider>/policies.yaml`). Before each call to that provider, check it against every policy in the file:
 
 1. **Match.** Remove the path of `api_base` from the start of the call's path; for Microsoft Graph that is `/v1.0`. The call matches when its method and path equal one `match` entry. A `{placeholder}` stands for exactly one path segment, so `/v1/customers/{customer}` matches `/v1/customers/cus_123` but not `/v1/customers/cus_123/discount`. Ignore a trailing slash and the query string.
 2. **when.** If the policy has `when`, every condition must hold for the request body. `field` uses dots for nested fields and `[*]` for each item of a list. Compare text without regard to case, and compare numbers sent as text as numbers. `op` is one of `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in` and `not_in`.
@@ -59,4 +59,4 @@ Each policy's `examples` show calls and the result they should give. Use them to
 
 ## Providers without a policy file
 
-For Google Workspace, Slack, HubSpot, Salesforce and AWS, read `guidelines/<provider>.md`. Ask the person before any call it lists under "Calls to hold for approval" or "Actions to keep a person in the loop for".
+For Google Workspace, Slack, HubSpot, Salesforce and AWS, read `providers/<provider>/README.md`. Ask the person before any call it lists under "Calls to hold for approval" or "Actions to keep a person in the loop for".

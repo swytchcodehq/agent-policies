@@ -1,6 +1,6 @@
 # Salesforce
 
-**No policy file yet.** Salesforce doesn't publish one OpenAPI 3 spec for the REST API, and every org has its own base URL (`https://<my-domain>.my.salesforce.com`), while a policy file names one fixed `api_base`. A Salesforce file needs a way to name the org's own URL first.
+**Status: planned. Guidance only, no machine-readable policies yet.** Salesforce doesn't publish one OpenAPI 3 spec for the REST API, and every org has its own base URL (`https://<my-domain>.my.salesforce.com`), while a policy file names one fixed `api_base`. A Salesforce file needs a way to name the org's own URL first.
 
 ## Access
 
@@ -20,7 +20,7 @@ Candidates for a future file, to hold in your own project until then:
 
 Orgs have a daily API request limit shared by every integration. A looping agent can use it up and stop other integrations. Watch `/services/data/vXX.X/limits`.
 
-## Sources
+## Official sources
 
 - [REST API Developer Guide](https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/)
 - [Bulk API 2.0](https://developer.salesforce.com/docs/atlas.en-us.api_asynch.meta/api_asynch/)

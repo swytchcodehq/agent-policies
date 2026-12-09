@@ -1,6 +1,6 @@
 # HubSpot
 
-**No policy file yet.** HubSpot publishes a separate OpenAPI spec for each API (contacts, companies, deals, marketing emails and so on), and a policy file is checked against one spec. A HubSpot file needs either one spec covering the APIs it names, or files split by API.
+**Status: planned. Guidance only, no machine-readable policies yet.** HubSpot publishes a separate OpenAPI spec for each API (contacts, companies, deals, marketing emails and so on), and a policy file is checked against one spec. A HubSpot file needs either one spec covering the APIs it names, or files split by API.
 
 ## Access
 
@@ -24,7 +24,7 @@ Candidates for a future file, to hold in your own project until then:
 
 HubSpot limits requests per app and per account, with separate limits for search. Back off on `429`.
 
-## Sources
+## Official sources
 
 - [Understanding the CRM](https://developers.hubspot.com/docs/api-reference/latest/crm/understanding-the-crm)
 - [Authentication](https://developers.hubspot.com/docs/apps/legacy-apps/authentication/intro-to-auth)
