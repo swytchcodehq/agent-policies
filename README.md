@@ -38,110 +38,72 @@ Calls that no policy covers are allowed.
 
 Click a logo for the provider's page: its policies, why each exists, and the provider docs they rest on. Providers with policies also have a machine-readable `policies.yaml`.
 
-## How policies work
-
-Each policy matches API calls by HTTP method and path, as in the provider's API reference, and says what should happen when an agent makes one.
-
-| Provider | Call | Recommendation |
-|---|---|---|
-| [Stripe](providers/stripe/) | Create a refund: `POST /v1/refunds` | Require approval |
-| [Stripe](providers/stripe/) | Delete a customer: `DELETE /v1/customers/cus_123` | Deny |
-| [Stripe](providers/stripe/) | Read a customer: `GET /v1/customers/cus_123` | Allow |
-| [GitHub](providers/github/) | Delete a repository: `DELETE /repos/acme/api` | Deny |
-| [GitHub](providers/github/) | Start a workflow: `POST /repos/acme/api/actions/workflows/ci.yml/dispatches` | Log |
-| [Microsoft Graph](providers/microsoft/) | Send an email: `POST /me/sendMail` | Require approval |
-
-A policy can also look at the request body and at totals over time. For example, Stripe payouts need approval once they pass 10,000 USD, EUR or GBP in a day.
-
-These are recommended defaults, not requirements the providers impose. Each provider page labels every policy as a provider requirement, a provider recommendation or a project recommendation, and links the provider's docs it rests on.
-
 ## Using the policies
 
-The policies are plain YAML, described in [schema/README.md](schema/README.md), so any API runtime or agent framework can read them. Review and change them before you enforce them.
+### With any agent
 
-### Give your agent the skill
+Works with Claude Code, Codex, Hermes, OpenClaw, LangGraph and any other agent that can read a skill. The skill, [SKILL.md](SKILL.md), has the agent check each API call against the policies before making it.
 
-[SKILL.md](SKILL.md) teaches an agent to check its own API calls against the policies before making them: it doesn't make denied calls, and it asks you before calls that need approval.
-
-The quickest way is to ask your agent:
-
-```text
-Install the agent skill at https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md
-and follow it whenever you call an API.
-```
-
-Or add it yourself:
-
-<details>
-<summary><b>Claude Code</b></summary>
+Install it with one command:
 
 ```sh
-mkdir -p ~/.claude/skills/api-agent-policies
-curl -fsSL https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md \
-  -o ~/.claude/skills/api-agent-policies/SKILL.md
-```
+# Claude Code
+curl -fsSL --create-dirs -o ~/.claude/skills/api-agent-policies/SKILL.md https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md
 
-For one project only, use `.claude/skills/` in the project instead.
-</details>
+# Codex
+curl -fsSL --create-dirs -o ~/.agents/skills/api-agent-policies/SKILL.md https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md
 
-<details>
-<summary><b>Codex</b></summary>
+# OpenClaw
+curl -fsSL --create-dirs -o ~/.openclaw/workspace/skills/api-agent-policies/SKILL.md https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md
 
-```sh
-mkdir -p ~/.agents/skills/api-agent-policies
-curl -fsSL https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md \
-  -o ~/.agents/skills/api-agent-policies/SKILL.md
-```
-
-For one repository only, use `.agents/skills/` in the repository instead.
-</details>
-
-<details>
-<summary><b>Hermes</b></summary>
-
-```sh
+# Hermes
 hermes skills install https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md
 ```
-</details>
 
-<details>
-<summary><b>OpenClaw</b></summary>
+Or ask your agent: *"Install the agent skill at https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md"*. For LangGraph and other frameworks without skills, pass the file's text as the agent's system prompt.
 
-```sh
-mkdir -p ~/.openclaw/workspace/skills/api-agent-policies
-curl -fsSL https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md \
-  -o ~/.openclaw/workspace/skills/api-agent-policies/SKILL.md
-```
+### With Swytchcode
 
-`openclaw skills list` should then show `api-agent-policies`.
-</details>
-
-<details>
-<summary><b>LangGraph and other frameworks</b></summary>
-
-Frameworks without skills can take the skill as the agent's instructions:
-
-```python
-import urllib.request
-from langchain.agents import create_agent
-
-policies = urllib.request.urlopen("https://raw.githubusercontent.com/swytchcodehq/agent-policies/main/SKILL.md").read().decode()
-
-agent = create_agent(model, tools=tools, system_prompt=policies)
-```
-
-To enforce them in code instead, load `providers/<provider>/policies.yaml` and check each tool call before it runs. [tests/engine.py](tests/engine.py) is a small reference evaluator.
-</details>
-
-### Enforce them with Swytchcode
-
-A skill asks the agent to follow the policies; nothing stops an agent that doesn't. [Swytchcode](https://swytchcode.com) enforces them outside the agent: every API call goes through it and is checked against the project's policies. Denied calls are refused, and calls that need approval wait until a person approves them, then run.
+A skill asks the agent to follow the policies, but nothing stops an agent that doesn't. [Swytchcode](https://swytchcode.com) enforces them outside the agent: every API call goes through it, denied calls are refused, and calls that need approval wait for a person, then run.
 
 ```sh
+npm install -g swytchcode
 swytchcode policy add --recommended stripe
 ```
 
-The skill works with Swytchcode too: when a project uses Swytchcode, it tells the agent to make calls through `swytchcode exec` and leave the checks to it.
+## How policies work
+
+A policy matches API calls by method and path, can look at the request body and at totals over time, and says what happens. This one holds Stripe payouts once they pass 10,000 in a day:
+
+```yaml
+- id: payouts-daily-total
+  title: Payouts over 10,000 USD, EUR or GBP in a day need approval
+  match:
+    - method: POST
+      path: /v1/payouts
+  when:
+    - field: currency
+      op: in
+      value: [usd, eur, gbp]
+  limit:
+    sum: amount
+    max: 1000000        # in cents
+    window: 24h
+  action: require_approval
+```
+
+Every policy also has examples of calls it catches and calls it lets through, and the tests run them. Some calls and what the policies say:
+
+| Provider | Call | Result |
+|---|---|---|
+| [Stripe](providers/stripe/) | `POST /v1/refunds` | Require approval |
+| [Stripe](providers/stripe/) | `DELETE /v1/customers/cus_123` | Deny |
+| [Stripe](providers/stripe/) | `GET /v1/customers/cus_123` | Allow |
+| [GitHub](providers/github/) | `DELETE /repos/acme/api` | Deny |
+| [GitHub](providers/github/) | `POST /repos/acme/api/actions/workflows/ci.yml/dispatches` | Log |
+| [Microsoft Graph](providers/microsoft/) | `POST /me/sendMail` | Require approval |
+
+These are recommended defaults, not rules the providers impose. Each provider page labels every policy as a provider requirement, a provider recommendation or a project recommendation, and links the docs it rests on. The format is in [schema/README.md](schema/README.md); review and change the policies before you enforce them.
 
 ## Contributing
 
