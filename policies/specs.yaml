@@ -1,9 +1,9 @@
 # The OpenAPI spec each provider's policies are checked against, pinned by
 # URL and sha256. CI reads this file from main, never from a pull request,
 # so a pull request can't bring its own spec. Only maintainers change it.
-# latest is where the weekly drift job finds the provider's newest spec.
+# latest is where the provider publishes its newest spec.
 #
-# A provider file in providers/ can't pass CI until its provider is listed
+# A policy file in policies/ can't pass CI until its provider is listed
 # here. An entry looks like this:
 #
 # stripe:

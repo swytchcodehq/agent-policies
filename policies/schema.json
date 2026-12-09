@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Recommended policies, format 1",
-  "description": "One provider's recommended policies for AI agents. See FORMAT.md.",
+  "description": "One provider's recommended policies for AI agents. See README.md in this folder.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "provider", "api_base", "spec", "policies"],

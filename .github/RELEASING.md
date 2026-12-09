@@ -11,9 +11,9 @@ git tag v2026.12.1
 git push origin v2026.12.1
 ```
 
-The [release workflow](.github/workflows/release.yml) then:
+The [release workflow](workflows/release.yml) then:
 
-1. checks every file in `providers/` (structure and examples) and writes the release file. If any file has a problem, nothing is released;
+1. checks every file in `policies/` (structure and examples) and writes the release file. If any file has a problem, nothing is released;
 2. waits for a maintainer to approve the `release` environment;
 3. signs the file with openssl and checks the signature;
 4. publishes `recommended-policies.json` and `recommended-policies.json.sig` as a GitHub Release;
@@ -58,9 +58,9 @@ Without the token the job still publishes the GitHub Release, and warns that it 
 
 ### Repo settings
 
-- Once a swytchcode npm release has `policy lint` and `policy release`, set `CLI_VERSION` to it in `check.yml`, `drift.yml` and `release.yml`. Until then the workflows build the CLI from the commit in `CLI_COMMIT`, from https://gitlab.com/swytchcode/cli, which works only if that repo's code is readable without signing in.
+- Once a swytchcode npm release has `policy lint` and `policy release`, set `CLI_VERSION` to it in `check.yml` and `release.yml`. Until then the workflows build the CLI from the commit in `CLI_COMMIT`, from https://gitlab.com/swytchcode/cli, which works only if that repo's code is readable without signing in.
 - Protect `v*` tags so only maintainers can push them.
-- Make the `check` job required on `main`.
+- Make the `lint` and `docs` jobs required on `main`.
 
 ## Replacing or revoking a key
 

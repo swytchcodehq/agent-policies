@@ -1,8 +1,12 @@
-# Recommended-policies format, version 1
+# Policy format, version 1
 
-Each file in `providers/` holds one provider's recommended policies. A policy says which API calls an AI agent should not make on its own, and what should happen instead. The format uses only what the provider's public API defines: HTTP method, path and request body field names. Any tool can read it; nothing in it is specific to one product.
+This folder holds one file per provider, such as [stripe.yaml](stripe.yaml). A file lists the API calls an AI agent should not make on its own, and what should happen instead. The format uses only what the provider's public API defines: HTTP method, path and request body field names. Any tool can read it; nothing in it is specific to one product.
 
-`schema.json` describes the same rules for editors and validators.
+| File | What it is |
+|---|---|
+| `<provider>.yaml` | One provider's policies, in the format below. |
+| [schema.json](schema.json) | The same rules as a JSON Schema, for editors and validators. |
+| [specs.yaml](specs.yaml) | The provider's OpenAPI spec that CI checks each file against, pinned by URL and sha256. Only maintainers change it. |
 
 ## A file
 
@@ -31,7 +35,7 @@ policies:
 | Key | Required | Meaning |
 |---|---|---|
 | `format` | yes | Always `1`. A reader that doesn't know a format must refuse the file rather than guess. |
-| `provider` | yes | Lowercase provider name, matching the file name (`stripe` for `providers/stripe.yaml`). |
+| `provider` | yes | Lowercase provider name, matching the file name (`stripe` for `stripe.yaml`). |
 | `api_base` | yes | The API's https base URL, as in the provider's docs. Its path (`/v0` in `https://api.bridge.xyz/v0`) comes before every policy path. |
 | `spec` | yes | Name and version of the API spec the paths and fields were checked against. |
 | `policies` | yes | The policies, at least one. |
@@ -131,10 +135,10 @@ examples:
 
 1. The file follows this format and `schema.json`.
 2. Every example gives the result it expects.
-3. Every `match` path, and the method for it, exists in the provider's spec named in `spec`.
+3. Every `match` path, and the method for it, exists in the provider's spec pinned in [specs.yaml](specs.yaml).
 4. Every `when` field and `limit` sum field exists in the request body of every matched endpoint, with a type that fits the value.
 5. A changed policy doesn't become weaker without a reviewer agreeing to it. Weaker means a narrower match, a higher threshold or a milder action.
-6. Every policy has a record in `sources/<provider>.yaml` saying where it comes from, and the provider has a guidelines page. These files aren't part of the format: readers of policy files never need them. See [SOURCES.md](SOURCES.md).
+6. The provider has a page in [guidelines/](../guidelines) that lists every policy in the file and says what it is based on. The page isn't part of the format: readers of policy files never need it.
 
 ## Changes to this format
 

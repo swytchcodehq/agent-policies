@@ -8,13 +8,10 @@ on:
     # the weakening label.
     types: [opened, synchronize, reopened, labeled, unlabeled]
     paths:
-      - "providers/**"
-      - "sources/**"
+      - "policies/**"
       - "guidelines/**"
-      - "schema.json"
-      - "sources.schema.json"
-      - "specs.yaml"
       - "scripts/**"
+      - "**.md"
       - ".github/**"
   push:
     branches: [main]
@@ -34,9 +31,9 @@ env:
   PYYAML_VERSION: "6.0.2"
 
 jobs:
-  sources:
-    # Every policy says where it comes from, and every provider has a
-    # guidelines page. Doesn't need the CLI, and checks every file each time.
+  docs:
+    # The guidelines pages and the README match the policy files. Needs no
+    # CLI, and checks every file each time.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -49,31 +46,20 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install the checkers
-        run: pip install --quiet "check-jsonschema==$CHECK_JSONSCHEMA_VERSION" "pyyaml==$PYYAML_VERSION"
+      - name: Install PyYAML
+        run: pip install --quiet "pyyaml==$PYYAML_VERSION"
 
-      - name: Take the rules from main
-        # A pull request must not bring the schema or script it is checked with.
+      - name: Check the docs
+        # The script comes from main, so a pull request can't change the check
+        # it is held to. It checks the pull request's files.
         run: |
           git fetch --no-tags origin main
-          main="$RUNNER_TEMP/main"
-          mkdir -p "$main/scripts"
-          for f in sources.schema.json scripts/check_sources.py; do
-            git show "origin/main:$f" > "$main/$f"
-          done
+          git show origin/main:scripts/check_docs.py > scripts/check_docs.py
+          python scripts/check_docs.py
 
-      - name: Check sources and guidelines
-        run: |
-          status=0
-          shopt -s nullglob
-          sources=(sources/*.yaml)
-          if [ ${#sources[@]} -gt 0 ]; then
-            check-jsonschema --schemafile "$RUNNER_TEMP/main/sources.schema.json" "${sources[@]}" || status=1
-          fi
-          python "$RUNNER_TEMP/main/scripts/check_sources.py" --format github || status=1
-          exit $status
-
-  check:
+  lint:
+    # Each policy file: schema, examples, paths and fields against the
+    # provider's pinned spec, and no weakening without the label.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -90,7 +76,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install the checker
+      - name: Install the schema checker
         run: pip install --quiet "check-jsonschema==$CHECK_JSONSCHEMA_VERSION"
 
       - uses: ./.github/actions/install-cli
@@ -99,44 +85,42 @@ jobs:
           commit: ${{ env.CLI_COMMIT }}
 
       - name: Take the rules from main
-        # A pull request must not bring the spec, schemas or checks its
-        # policies are checked against.
+        # A pull request must not bring the spec or schema it is checked against.
         run: |
           git fetch --no-tags origin main
-          main="$RUNNER_TEMP/main"
-          mkdir -p "$main"
+          mkdir -p "$RUNNER_TEMP/main"
           for f in specs.yaml schema.json; do
-            git show "origin/main:$f" > "$main/$f"
+            git show "origin/main:policies/$f" > "$RUNNER_TEMP/main/$f"
           done
 
-      - name: List the provider files to check
-        id: files
+      - name: List the policy files to check
         run: |
+          all() { find policies -name '*.yaml' ! -name specs.yaml | sort; }
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
-            files=$(find providers -name '*.yaml' | sort)
-          elif git diff --name-only origin/main...HEAD -- schema.json sources.schema.json specs.yaml scripts .github | grep -q .; then
+            files=$(all)
+          elif git diff --name-only origin/main...HEAD -- policies/schema.json policies/specs.yaml .github | grep -q .; then
             # The rules changed, so every file is checked against them.
-            files=$(find providers -name '*.yaml' | sort)
+            files=$(all)
           else
-            files=$(git diff --name-only --diff-filter=AMR origin/main...HEAD -- 'providers/*.yaml')
+            files=$(git diff --name-only --diff-filter=AMR origin/main...HEAD -- 'policies/*.yaml' | grep -v '^policies/specs.yaml$' || true)
           fi
           printf '%s\n' "$files" > "$RUNNER_TEMP/files.txt"
           echo "Checking:"; cat "$RUNNER_TEMP/files.txt"
 
-      - name: Check no provider file is deleted without agreement
+      - name: Check no policy file is deleted without agreement
         if: github.event_name == 'pull_request'
         env:
           ALLOW_WEAKENING: ${{ contains(github.event.pull_request.labels.*.name, 'weakening') }}
         run: |
-          deleted=$(git diff --name-only --diff-filter=D origin/main...HEAD -- 'providers/*.yaml')
+          deleted=$(git diff --name-only --diff-filter=D origin/main...HEAD -- 'policies/*.yaml')
           if [ -n "$deleted" ] && [ "$ALLOW_WEAKENING" != "true" ]; then
             for file in $deleted; do
-              echo "::error file=$file::deleting a provider file removes all its policies - a maintainer must agree (the weakening label)"
+              echo "::error file=$file::deleting a policy file removes all its policies - a maintainer must agree (the weakening label)"
             done
             exit 1
           fi
 
-      - name: Check each provider file
+      - name: Lint each policy file
         env:
           # Only people who can triage the repo can add labels, so the label is
           # a maintainer's agreement to weaken a policy.
@@ -148,14 +132,14 @@ jobs:
             provider=$(basename "$file" .yaml)
             # The file name is chosen by the pull request: accept only a
             # plain provider name before using it anywhere.
-            if ! printf '%s' "$provider" | grep -Eq '^[a-z0-9]+([._-][a-z0-9]+)*$' || [ "$file" != "providers/$provider.yaml" ]; then
-              echo "::error file=$file::the file name must be providers/<provider>.yaml, in lowercase letters, digits, dots, hyphens and underscores"
+            if ! printf '%s' "$provider" | grep -Eq '^[a-z0-9]+([._-][a-z0-9]+)*$' || [ "$file" != "policies/$provider.yaml" ]; then
+              echo "::error file=$file::the file name must be policies/<provider>.yaml, in lowercase letters, digits, dots, hyphens and underscores"
               status=1; continue
             fi
             echo "::group::$file"
 
             if ! check-jsonschema --schemafile "$RUNNER_TEMP/main/schema.json" "$file"; then
-              echo "::error file=$file::the file doesn't follow schema.json (details above)"
+              echo "::error file=$file::the file doesn't follow policies/schema.json (details above)"
               status=1
             fi
 
@@ -168,7 +152,7 @@ jobs:
             url=$(P="$provider" yq -r '.[strenv(P)].url // ""' "$RUNNER_TEMP/main/specs.yaml")
             sha=$(P="$provider" yq -r '.[strenv(P)].sha256 // ""' "$RUNNER_TEMP/main/specs.yaml")
             if [ -z "$url" ] || [ -z "$sha" ]; then
-              echo "::error file=$file::specs.yaml on main lists no spec for $provider yet - a maintainer has to add one before this file can be checked"
+              echo "::error file=$file::policies/specs.yaml on main lists no spec for $provider yet - a maintainer has to add one before this file can be checked"
               status=1
             else
               args=(policy lint "$file" --spec "$url" --spec-sha256 "$sha" --format github)

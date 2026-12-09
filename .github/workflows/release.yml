@@ -3,7 +3,7 @@ name: Release
 # A maintainer pushes a tag (v2026.12.1) to publish every provider's policies
 # as one signed release. `swytchcode policy add --recommended` downloads the
 # newest release and refuses it unless its signature checks out against a key
-# built into the CLI. See RELEASING.md.
+# built into the CLI. See .github/RELEASING.md.
 on:
   push:
     tags: ["v*"]
@@ -41,7 +41,7 @@ jobs:
           KEY_ID: ${{ vars.SIGNING_KEY_ID }}
         run: |
           if [ -z "$KEY_ID" ]; then
-            echo "::error::The repo variable SIGNING_KEY_ID isn't set. It names the signing key, as built into the CLI (see RELEASING.md)."
+            echo "::error::The repo variable SIGNING_KEY_ID isn't set. It names the signing key, as built into the CLI (see .github/RELEASING.md)."
             exit 1
           fi
 
@@ -49,7 +49,11 @@ jobs:
         env:
           KEY_ID: ${{ vars.SIGNING_KEY_ID }}
         run: |
-          swytchcode policy release providers \
+          # policies/ also holds specs.yaml, which isn't a provider's file.
+          in="$RUNNER_TEMP/providers"
+          mkdir -p "$in"
+          find policies -maxdepth 1 -name '*.yaml' ! -name specs.yaml -exec cp {} "$in/" \;
+          swytchcode policy release "$in" \
             --release "$GITHUB_REF_NAME" --key-id "$KEY_ID" --out recommended-policies.json
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -79,7 +83,7 @@ jobs:
           KEY_ID: ${{ vars.SIGNING_KEY_ID }}
         run: |
           if [ -z "$SIGNING_KEY" ]; then
-            echo "::error::The release environment has no SIGNING_KEY secret (see RELEASING.md)."
+            echo "::error::The release environment has no SIGNING_KEY secret (see .github/RELEASING.md)."
             exit 1
           fi
           umask 077
@@ -127,7 +131,7 @@ jobs:
           API_URL: ${{ vars.SWYTCHCODE_API_URL || 'https://api-v2.swytchcode.com' }}
         run: |
           if [ -z "$UPLOAD_TOKEN" ]; then
-            echo "::warning::The release environment has no SWYTCHCODE_UPLOAD_TOKEN secret, so the release wasn't copied to the Swytchcode API (see RELEASING.md)."
+            echo "::warning::The release environment has no SWYTCHCODE_UPLOAD_TOKEN secret, so the release wasn't copied to the Swytchcode API (see .github/RELEASING.md)."
             exit 0
           fi
           dir="$RUNNER_TEMP/published"

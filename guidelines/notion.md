@@ -1,6 +1,17 @@
 # Notion
 
-The policies in [providers/notion.yaml](../providers/notion.yaml) hold moving pages and blocks to the trash, moving pages, and changing a data source's properties for a person's approval, and log comments. This page covers what Notion's docs say that a per-call policy can't enforce.
+The policies in [policies/notion.yaml](../policies/notion.yaml) hold moving pages and blocks to the trash, moving pages, and changing a data source's properties for a person's approval, and log comments. This page covers what Notion's docs say that a per-call policy can't enforce.
+
+## Policies
+
+[policies/notion.yaml](../policies/notion.yaml) has 6 policies. "Swytchcode default" means Notion doesn't ask for this rule itself: we chose it, and the link shows what in Notion's docs it rests on.
+
+- **`trashing-pages-needs-approval`** (needs approval). Moving pages to the trash needs approval. Swytchcode default. [Trash a page](https://developers.notion.com/reference/archive-a-page): To trash a page, send an Update page request with in_trash set to true. To restore it, set in_trash to false.
+- **`archiving-pages-needs-approval`** (needs approval). Archiving pages needs approval. Swytchcode default. The spec lists archived without describing it. Earlier Notion API versions used archived for what in_trash does now, and the API still accepts it.
+- **`deleting-blocks-needs-approval`** (needs approval). Deleting blocks needs approval. Swytchcode default. [Delete a block](https://developers.notion.com/reference/delete-a-block): Sets a block, including a page block, to in_trash true. In the Notion app this moves it to the Trash, where it can still be restored.
+- **`moving-pages-needs-approval`** (needs approval). Moving pages to another parent needs approval. Swytchcode default. A page under a new parent can become visible to the people who can see that parent.
+- **`schema-changes-need-approval`** (needs approval). Changing a data source's properties needs approval. Swytchcode default. No provider page states this risk directly. It follows from what the call does.
+- **`comments-are-logged`** (logged). Comments are logged. Swytchcode default. No provider page states this risk directly. It follows from what the call does.
 
 ## Access
 
