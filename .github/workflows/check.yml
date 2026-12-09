@@ -1,0 +1,160 @@
+name: Check policies
+
+# Pull requests come from anyone, so this runs with the pull_request trigger
+# (never pull_request_target), read-only permissions and no secrets.
+on:
+  pull_request:
+    # labeled and unlabeled re-run the check when a maintainer adds or removes
+    # the weakening label.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    paths:
+      - "providers/**"
+      - "sources/**"
+      - "guidelines/**"
+      - "schema.json"
+      - "sources.schema.json"
+      - "specs.yaml"
+      - "scripts/**"
+      - ".github/**"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  # The CLI that checks policies, pinned so a new CLI can't change the result
+  # of a pull request; raise it in its own pull request. Set CLI_VERSION to a
+  # swytchcode npm release with `policy lint`. Until there is one, CLI_COMMIT
+  # names the commit of https://gitlab.com/swytchcode/cli to build instead.
+  CLI_VERSION: ""
+  CLI_COMMIT: "f81e0c1980189c5151d41af47b6ccd459ed07374"
+  CHECK_JSONSCHEMA_VERSION: "0.40.0"
+  PYYAML_VERSION: "6.0.2"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the checkers
+        run: pip install --quiet "check-jsonschema==$CHECK_JSONSCHEMA_VERSION" "pyyaml==$PYYAML_VERSION"
+
+      - uses: ./.github/actions/install-cli
+        with:
+          version: ${{ env.CLI_VERSION }}
+          commit: ${{ env.CLI_COMMIT }}
+
+      - name: Take the rules from main
+        # A pull request must not bring the spec, schemas or checks its
+        # policies are checked against.
+        run: |
+          git fetch --no-tags origin main
+          main="$RUNNER_TEMP/main"
+          mkdir -p "$main/scripts"
+          for f in specs.yaml schema.json sources.schema.json scripts/check_sources.py; do
+            git show "origin/main:$f" > "$main/$f"
+          done
+
+      - name: List the provider files to check
+        id: files
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            files=$(find providers -name '*.yaml' | sort)
+          elif git diff --name-only origin/main...HEAD -- schema.json sources.schema.json specs.yaml scripts .github | grep -q .; then
+            # The rules changed, so every file is checked against them.
+            files=$(find providers -name '*.yaml' | sort)
+          else
+            files=$(git diff --name-only --diff-filter=AMR origin/main...HEAD -- 'providers/*.yaml')
+          fi
+          printf '%s\n' "$files" > "$RUNNER_TEMP/files.txt"
+          echo "Checking:"; cat "$RUNNER_TEMP/files.txt"
+
+      - name: Check no provider file is deleted without agreement
+        if: github.event_name == 'pull_request'
+        env:
+          ALLOW_WEAKENING: ${{ contains(github.event.pull_request.labels.*.name, 'weakening') }}
+        run: |
+          deleted=$(git diff --name-only --diff-filter=D origin/main...HEAD -- 'providers/*.yaml')
+          if [ -n "$deleted" ] && [ "$ALLOW_WEAKENING" != "true" ]; then
+            for file in $deleted; do
+              echo "::error file=$file::deleting a provider file removes all its policies - a maintainer must agree (the weakening label)"
+            done
+            exit 1
+          fi
+
+      - name: Check sources and guidelines
+        # Every policy says where it comes from, and every provider has a
+        # guidelines page. Cheap, so every file is checked every time.
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          shopt -s nullglob
+          sources=(sources/*.yaml)
+          if [ ${#sources[@]} -gt 0 ]; then
+            check-jsonschema --schemafile "$RUNNER_TEMP/main/sources.schema.json" "${sources[@]}" || status=1
+          fi
+          python "$RUNNER_TEMP/main/scripts/check_sources.py" --format github || status=1
+          exit $status
+
+      - name: Check each provider file
+        if: ${{ !cancelled() }}
+        env:
+          # Only people who can triage the repo can add labels, so the label is
+          # a maintainer's agreement to weaken a policy.
+          ALLOW_WEAKENING: ${{ contains(github.event.pull_request.labels.*.name, 'weakening') }}
+        run: |
+          status=0
+          while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            provider=$(basename "$file" .yaml)
+            # The file name is chosen by the pull request: accept only a
+            # plain provider name before using it anywhere.
+            if ! printf '%s' "$provider" | grep -Eq '^[a-z0-9]+([._-][a-z0-9]+)*$' || [ "$file" != "providers/$provider.yaml" ]; then
+              echo "::error file=$file::the file name must be providers/<provider>.yaml, in lowercase letters, digits, dots, hyphens and underscores"
+              status=1; continue
+            fi
+            echo "::group::$file"
+
+            if ! check-jsonschema --schemafile "$RUNNER_TEMP/main/schema.json" "$file"; then
+              echo "::error file=$file::the file doesn't follow schema.json (details above)"
+              status=1
+            fi
+
+            declared=$(yq -r '.provider' "$file")
+            if [ "$declared" != "$provider" ]; then
+              echo "::error file=$file::provider is \"$declared\" but the file is named $provider.yaml"
+              status=1
+            fi
+
+            url=$(P="$provider" yq -r '.[strenv(P)].url // ""' "$RUNNER_TEMP/main/specs.yaml")
+            sha=$(P="$provider" yq -r '.[strenv(P)].sha256 // ""' "$RUNNER_TEMP/main/specs.yaml")
+            if [ -z "$url" ] || [ -z "$sha" ]; then
+              echo "::error file=$file::specs.yaml on main lists no spec for $provider yet - a maintainer has to add one before this file can be checked"
+              status=1
+            else
+              args=(policy lint "$file" --spec "$url" --spec-sha256 "$sha" --format github)
+              # Compare with main's copy, so weakening a policy needs the label.
+              if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && git cat-file -e "origin/main:$file" 2>/dev/null; then
+                git show "origin/main:$file" > "$RUNNER_TEMP/base.yaml"
+                args+=(--base "$RUNNER_TEMP/base.yaml")
+                [ "$ALLOW_WEAKENING" = "true" ] && args+=(--allow-weakening)
+              fi
+              swytchcode "${args[@]}" || status=1
+            fi
+            echo "::endgroup::"
+          done < "$RUNNER_TEMP/files.txt"
+          exit $status

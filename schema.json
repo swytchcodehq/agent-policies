@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Recommended policies, format 1",
+  "description": "One provider's recommended policies for AI agents. See FORMAT.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "provider", "api_base", "spec", "policies"],
+  "properties": {
+    "format": { "const": 1 },
+    "provider": { "type": "string", "pattern": "^[a-z0-9]+([._-][a-z0-9]+)*$" },
+    "api_base": { "type": "string", "pattern": "^https://[^/?#]+(/[^?#]*)?$" },
+    "spec": { "type": "string", "minLength": 1 },
+    "policies": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/policy" } }
+  },
+  "$defs": {
+    "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+    "path": {
+      "type": "string",
+      "pattern": "^/[^?#*]*$",
+      "not": { "anyOf": [{ "pattern": "//" }, { "pattern": "^(/\\{[^{}/]+\\})*/?$" }] }
+    },
+    "call": {
+      "type": "string",
+      "pattern": "^(GET|POST|PUT|PATCH|DELETE) /[^ ?#{}]*$"
+    },
+    "field": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\[\\*\\])?(\\.[A-Za-z_][A-Za-z0-9_]*(\\[\\*\\])?)*$"
+    },
+    "scalar": { "type": ["string", "number", "boolean"] },
+    "window": { "type": "string", "pattern": "^[0-9]+(s|m|h|d)$" },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "why", "risk", "match", "action", "examples"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+        "title": { "type": "string", "minLength": 1 },
+        "why": { "type": "string", "minLength": 1 },
+        "risk": { "enum": ["low", "medium", "high", "critical"] },
+        "match": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["method", "path"],
+            "properties": { "method": { "$ref": "#/$defs/method" }, "path": { "$ref": "#/$defs/path" } }
+          }
+        },
+        "when": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["field", "op", "value"],
+            "properties": {
+              "field": { "$ref": "#/$defs/field" },
+              "op": { "enum": ["eq", "neq", "gt", "gte", "lt", "lte", "in", "not_in"] },
+              "value": true
+            },
+            "if": { "properties": { "op": { "enum": ["in", "not_in"] } } },
+            "then": { "properties": { "value": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/scalar" } } } },
+            "else": { "properties": { "value": { "$ref": "#/$defs/scalar" } } }
+          }
+        },
+        "limit": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["max", "window"],
+          "properties": {
+            "sum": { "$ref": "#/$defs/field" },
+            "max": { "type": "number", "exclusiveMinimum": 0 },
+            "window": { "$ref": "#/$defs/window" }
+          }
+        },
+        "action": { "enum": ["deny", "require_approval", "log"] },
+        "examples": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["call", "expect"],
+            "properties": {
+              "call": { "$ref": "#/$defs/call" },
+              "body": { "type": "object" },
+              "before": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["call"],
+                  "properties": {
+                    "call": { "$ref": "#/$defs/call" },
+                    "body": { "type": "object" },
+                    "times": { "type": "integer", "minimum": 1 },
+                    "ago": { "$ref": "#/$defs/window" }
+                  }
+                }
+              },
+              "expect": { "enum": ["deny", "require_approval", "log", "allowed"] }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["limit"] },
+          "then": { "properties": { "match": { "items": { "properties": { "path": { "not": { "pattern": "\\{" } } } } } } }
+        },
+        {
+          "if": { "not": { "required": ["limit"] } },
+          "then": { "properties": { "examples": { "items": { "not": { "required": ["before"] } } } } }
+        }
+      ]
+    }
+  }
+}

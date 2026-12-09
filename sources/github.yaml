@@ -1,0 +1,152 @@
+# Where each policy in providers/github.yaml comes from. See SOURCES.md.
+provider: github
+reviewed_at: 2026-12-09
+policies:
+  no-repo-deletion:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Deleting a repository
+        url: https://docs.github.com/en/repositories/creating-and-managing-repositories/deleting-a-repository
+        section: Deleting a repository
+        says: Deleting a repository permanently deletes team permissions, and the action cannot be undone. Some deleted repositories can be restored within 90 days.
+      - title: Restoring a deleted repository
+        url: https://docs.github.com/en/repositories/creating-and-managing-repositories/restoring-a-deleted-repository
+        section: About repository restoration
+        says: A deleted repository can be restored within 90 days, unless it was part of a fork network that is not empty.
+
+  no-org-deletion:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Deleting an organization account
+        url: https://docs.github.com/en/organizations/managing-organization-settings/deleting-an-organization-account
+        section: About deletion of your organization account
+        says: Deleting an organization permanently removes all repositories, forks of private repositories, wikis, issues, pull requests and project or organization pages.
+
+  repo-transfer-needs-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: REST API endpoints for repositories
+        url: https://docs.github.com/en/rest/repos/repos#transfer-a-repository
+        section: Transfer a repository
+        says: The transfer continues asynchronously. Transferring a personal repository to another user needs the new owner to accept.
+
+  making-repo-public-needs-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Setting repository visibility
+        url: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility
+        section: Changing from private to public
+        says: The code will be visible to everyone who can visit GitHub.
+
+  unsetting-private-needs-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Setting repository visibility
+        url: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility
+        section: Changing from private to public
+        says: The code will be visible to everyone who can visit GitHub.
+
+  org-settings-need-approval:
+    authority: swytchcode_default
+    confidence: medium
+    evidence:
+      - title: Repository roles for an organization
+        url: https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization
+        section: Repository roles for organizations
+        says: Organization owners set the base permissions every member has to the organization's repositories.
+
+  branch-protection-changes-need-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: About rulesets
+        url: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets
+        section: About rulesets
+        says: Rulesets control how people interact with branches and tags, for example requiring signed commits and blocking force pushes.
+
+  merging-needs-approval:
+    authority: swytchcode_default
+    confidence: medium
+    note: No provider page states this risk directly. It follows from what the call does.
+
+  releases-need-approval:
+    authority: swytchcode_default
+    confidence: medium
+    evidence:
+      - title: About releases
+        url: https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases
+        section: About releases
+        says: Releases are deployable software iterations you can package and make available for a wider audience to download and use.
+
+  access-changes-need-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Repository roles for an organization
+        url: https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization
+        section: Repository roles for organizations
+        says: A person's role on a repository decides what they can read, write and administer there.
+
+  new-keys-need-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Managing deploy keys
+        url: https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys
+        section: Deploy keys
+        says: Deploy keys are read-only by default. Deploy keys with write access can do the same as an organization member with admin access.
+
+  secret-changes-need-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Security hardening for GitHub Actions
+        url: https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions
+        section: Using secrets
+        says: Anyone with write access to a repository has read access to all its secrets, and credentials used in workflows should have the least privileges required.
+
+  actions-settings-need-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Managing environments for deployment
+        url: https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment
+        section: Deployment protection rules
+        says: Environments can require reviewers to approve a job before it deploys.
+
+  webhooks-need-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: About webhooks
+        url: https://docs.github.com/en/webhooks/about-webhooks
+        section: About webhooks
+        says: Webhooks deliver data about events, such as pushes and issue changes, to a server you choose whenever they happen.
+
+  production-deployments-need-approval:
+    authority: swytchcode_default
+    confidence: medium
+    note: Environment names differ between teams. Add yours if production has another name.
+
+  workflow-runs-are-logged:
+    authority: swytchcode_default
+    confidence: medium
+    evidence:
+      - title: Security hardening for GitHub Actions
+        url: https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions
+        section: Using secrets
+        says: Any user who can start a workflow has access to its environment, so keep the sensitive information in it to a minimum.
+
+  public-gists-need-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Creating gists
+        url: https://docs.github.com/en/get-started/writing-on-github/editing-and-sharing-content-with-gists/creating-gists
+        section: About gists
+        says: Public gists show up in Discover, where people can browse new gists as they are created. Secret gists aren't private either.

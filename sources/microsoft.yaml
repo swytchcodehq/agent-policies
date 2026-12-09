@@ -1,0 +1,119 @@
+# Where each policy in providers/microsoft.yaml comes from. See SOURCES.md.
+provider: microsoft
+reviewed_at: 2026-12-09
+policies:
+  sending-mail-needs-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: user sendMail
+        url: https://learn.microsoft.com/en-us/graph/api/user-sendmail
+        section: user sendMail
+        says: Sends the message in the request body, and saves it in the Sent Items folder by default.
+
+  mail-rule-changes-need-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Create rule
+        url: https://learn.microsoft.com/en-us/graph/api/mailfolder-post-messagerules
+        section: Example
+        says: A message rule's actions can forward matching messages to another address (forwardTo).
+
+  mailbox-settings-need-approval:
+    authority: swytchcode_default
+    confidence: medium
+    note: No provider page states this risk directly. It follows from what the call does.
+
+  no-permanent-deletes:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Permanently delete a message
+        url: https://learn.microsoft.com/en-us/graph/api/message-permanentdelete
+        section: message permanentDelete
+        says: Email clients such as Outlook or Outlook on the web can't access permanently deleted items.
+      - title: Permanently delete a file or folder
+        url: https://learn.microsoft.com/en-us/graph/api/driveitem-permanentdelete
+        section: driveItem permanentDelete
+        says: Permanently deleted items aren't sent to the recycle bin and can't be restored afterward.
+
+  file-sharing-needs-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Create a sharing link
+        url: https://learn.microsoft.com/en-us/graph/api/driveitem-createlink
+        section: Link scope
+        says: With the anonymous scope, anyone with the link has access without needing to sign in. An administrator may disable anonymous links.
+
+  file-deletion-needs-approval:
+    authority: swytchcode_default
+    confidence: medium
+    evidence:
+      - title: Permanently delete a file or folder
+        url: https://learn.microsoft.com/en-us/graph/api/driveitem-permanentdelete
+        section: driveItem permanentDelete
+        says: The Delete driveItem API sends the item to the recycle bin.
+
+  user-changes-need-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Delete a user
+        url: https://learn.microsoft.com/en-us/graph/api/user-delete
+        section: user delete
+        says: A deleted user, with their mailbox and licences, can be restored within 30 days. After that it is permanently deleted.
+
+  role-and-permission-grants-need-approval:
+    authority: provider_recommendation
+    confidence: medium
+    note: Microsoft recommends least privilege. Holding role and permission grants for approval is Swytchcode's way of applying it to an agent.
+    evidence:
+      - title: Overview of Microsoft Graph permissions
+        url: https://learn.microsoft.com/en-us/graph/permissions-overview
+        section: Best practices for using Microsoft Graph permissions
+        says: Request the least privileged permissions an app needs. Application permissions work without a signed-in user.
+
+  no-app-credentials:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: application addPassword
+        url: https://learn.microsoft.com/en-us/graph/api/application-addpassword
+        section: application addPassword
+        says: Adds a strong password or secret to an application. The secretText in the response holds the generated secret.
+
+  app-registration-changes-need-approval:
+    authority: swytchcode_default
+    confidence: medium
+    note: No provider page states this risk directly. It follows from what the call does.
+
+  group-changes-need-approval:
+    authority: swytchcode_default
+    confidence: medium
+    note: No provider page states this risk directly. It follows from what the call does.
+
+  conditional-access-changes-need-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Create conditionalAccessPolicy
+        url: https://learn.microsoft.com/en-us/graph/api/conditionalaccessroot-post-policies
+        section: Create conditionalAccessPolicy
+        says: Creates a Conditional Access policy, which sets the conditions, such as multi-factor authentication, under which users can sign in.
+
+  guest-invitations-need-approval:
+    authority: swytchcode_default
+    confidence: medium
+    note: No provider page states this risk directly. It follows from what the call does.
+
+  chat-messages-need-approval:
+    authority: swytchcode_default
+    confidence: medium
+    note: No provider page states this risk directly. It follows from what the call does.
+
+  cancelling-meetings-needs-approval:
+    authority: swytchcode_default
+    confidence: medium
+    note: No provider page states this risk directly. It follows from what the call does.

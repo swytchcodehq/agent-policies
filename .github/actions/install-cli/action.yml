@@ -1,0 +1,67 @@
+name: Install the Swytchcode CLI
+description: >-
+  Puts a pinned swytchcode CLI on PATH: the npm release named by version, or,
+  while version is empty, the CLI built from source at commit.
+
+inputs:
+  version:
+    description: An npm release of swytchcode. Leave empty to build from source.
+    required: false
+    default: ""
+  commit:
+    description: The full commit of https://gitlab.com/swytchcode/cli to build when version is empty.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Install the npm release
+      if: inputs.version != ''
+      shell: bash
+      env:
+        CLI_VERSION: ${{ inputs.version }}
+      run: |
+        if ! printf '%s' "$CLI_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+          echo "::error::CLI_VERSION \"$CLI_VERSION\" isn't a release number such as 2.29.0"
+          exit 1
+        fi
+        npm install --global --no-fund --no-audit "swytchcode@$CLI_VERSION"
+
+    - name: Fetch the CLI source
+      if: inputs.version == ''
+      shell: bash
+      env:
+        CLI_COMMIT: ${{ inputs.commit }}
+      run: |
+        # A full commit, not a branch or tag, so what is built can't change
+        # under a pinned workflow.
+        if ! printf '%s' "$CLI_COMMIT" | grep -Eq '^[0-9a-f]{40}$'; then
+          echo "::error::Set CLI_VERSION to a swytchcode release, or CLI_COMMIT to a full commit of https://gitlab.com/swytchcode/cli"
+          exit 1
+        fi
+        git init --quiet "$RUNNER_TEMP/swytchcode-cli"
+        cd "$RUNNER_TEMP/swytchcode-cli"
+        git fetch --quiet --depth 1 https://gitlab.com/swytchcode/cli.git "$CLI_COMMIT"
+        git -c advice.detachedHead=false checkout --quiet FETCH_HEAD
+
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      if: inputs.version == ''
+      with:
+        go-version-file: ${{ runner.temp }}/swytchcode-cli/go.mod
+        cache: false
+
+    - name: Build the CLI
+      if: inputs.version == ''
+      shell: bash
+      run: |
+        cd "$RUNNER_TEMP/swytchcode-cli"
+        mkdir -p "$RUNNER_TEMP/bin"
+        GOFLAGS=-mod=readonly go build -trimpath -o "$RUNNER_TEMP/bin/swytchcode" ./cmd/swytchcode
+        echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+    - name: Check the CLI has the policy commands
+      shell: bash
+      run: |
+        swytchcode policy lint --help > /dev/null
+        swytchcode policy release --help > /dev/null

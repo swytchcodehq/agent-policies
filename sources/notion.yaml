@@ -1,0 +1,41 @@
+# Where each policy in providers/notion.yaml comes from. See SOURCES.md.
+provider: notion
+reviewed_at: 2026-12-09
+policies:
+  trashing-pages-needs-approval:
+    authority: swytchcode_default
+    confidence: medium
+    evidence:
+      - title: Trash a page
+        url: https://developers.notion.com/reference/archive-a-page
+        section: Trash a page
+        says: To trash a page, send an Update page request with in_trash set to true. To restore it, set in_trash to false.
+
+  archiving-pages-needs-approval:
+    authority: swytchcode_default
+    confidence: medium
+    note: The spec lists archived without describing it. Earlier Notion API versions used archived for what in_trash does now, and the API still accepts it.
+
+  deleting-blocks-needs-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Delete a block
+        url: https://developers.notion.com/reference/delete-a-block
+        section: Delete a block
+        says: Sets a block, including a page block, to in_trash true. In the Notion app this moves it to the Trash, where it can still be restored.
+
+  moving-pages-needs-approval:
+    authority: swytchcode_default
+    confidence: low
+    note: Check against Notion's sharing documentation before raising confidence.
+
+  schema-changes-need-approval:
+    authority: swytchcode_default
+    confidence: medium
+    note: No provider page states this risk directly. It follows from what the call does.
+
+  comments-are-logged:
+    authority: swytchcode_default
+    confidence: medium
+    note: No provider page states this risk directly. It follows from what the call does.

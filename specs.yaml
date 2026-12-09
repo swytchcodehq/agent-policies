@@ -1,0 +1,34 @@
+# The OpenAPI spec each provider's policies are checked against, pinned by
+# URL and sha256. CI reads this file from main, never from a pull request,
+# so a pull request can't bring its own spec. Only maintainers change it.
+# latest is where the weekly drift job finds the provider's newest spec.
+#
+# A provider file in providers/ can't pass CI until its provider is listed
+# here. An entry looks like this:
+#
+# stripe:
+#   url: https://raw.githubusercontent.com/stripe/openapi/<commit>/openapi/spec3.json
+#   sha256: <sha256 of the file at url>
+#   latest: https://raw.githubusercontent.com/stripe/openapi/master/openapi/spec3.json
+
+github:
+  url: https://raw.githubusercontent.com/github/rest-api-description/9fa2dcfc65b70d865e03c3b78d9a188d1cba4230/descriptions/api.github.com/api.github.com.json
+  sha256: 3569161757f7f0d7d106438b17f07e118885349f0311cf608a287dacae69fd98
+  latest: https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json
+
+microsoft:
+  url: https://raw.githubusercontent.com/microsoftgraph/msgraph-metadata/060cc9c14be4c609042c96681794009353d936a6/openapi/v1.0/openapi.yaml
+  sha256: bf8382bd2413ae11b32d43d2ff381be4e70e1519a0363a99b3d7a76c1298c638
+  latest: https://raw.githubusercontent.com/microsoftgraph/msgraph-metadata/master/openapi/v1.0/openapi.yaml
+
+# Notion doesn't publish an OpenAPI spec on its own. This is the one in
+# Notion's official MCP server, which its tools are generated from.
+notion:
+  url: https://raw.githubusercontent.com/makenotion/notion-mcp-server/cf16e5c20bfbfb98ecec1227f210ef0ae3abebe5/scripts/notion-openapi.json
+  sha256: d33548174dfc6ebad012fc73b1483532c7887d8c97fd6deb62d56c742e96baba
+  latest: https://raw.githubusercontent.com/makenotion/notion-mcp-server/main/scripts/notion-openapi.json
+
+stripe:
+  url: https://raw.githubusercontent.com/stripe/openapi/c757c0df7074ac5167ada12f8e896057a4a62299/openapi/spec3.json
+  sha256: 7cff4cc46d0654101a36a3302f7544640f5f73e4f3cad6f264f0e23c19fa1776
+  latest: https://raw.githubusercontent.com/stripe/openapi/master/openapi/spec3.json

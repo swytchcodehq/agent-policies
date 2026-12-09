@@ -1,0 +1,141 @@
+name: Release
+
+# A maintainer pushes a tag (v2026.12.1) to publish every provider's policies
+# as one signed release. `swytchcode policy add --recommended` downloads the
+# newest release and refuses it unless its signature checks out against a key
+# built into the CLI. See RELEASING.md.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  # The CLI that checks and bundles the policies, pinned like in check.yml.
+  CLI_VERSION: ""
+  CLI_COMMIT: "f81e0c1980189c5151d41af47b6ccd459ed07374"
+
+jobs:
+  build:
+    # Checks every provider file and writes the unsigned release file. It has
+    # no secrets: the signing key is only in the sign job.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - uses: ./.github/actions/install-cli
+        with:
+          version: ${{ env.CLI_VERSION }}
+          commit: ${{ env.CLI_COMMIT }}
+
+      - name: Check the settings
+        env:
+          KEY_ID: ${{ vars.SIGNING_KEY_ID }}
+        run: |
+          if [ -z "$KEY_ID" ]; then
+            echo "::error::The repo variable SIGNING_KEY_ID isn't set. It names the signing key, as built into the CLI (see RELEASING.md)."
+            exit 1
+          fi
+
+      - name: Build the release file
+        env:
+          KEY_ID: ${{ vars.SIGNING_KEY_ID }}
+        run: |
+          swytchcode policy release providers \
+            --release "$GITHUB_REF_NAME" --key-id "$KEY_ID" --out recommended-policies.json
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release
+          path: recommended-policies.json
+          if-no-files-found: error
+
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The signing key is a secret of this environment. Give the environment
+    # required reviewers, so a maintainer approves each signing.
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release
+
+      - name: Sign
+        # Only openssl touches the key: no project code runs in this job.
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          KEY_ID: ${{ vars.SIGNING_KEY_ID }}
+        run: |
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "::error::The release environment has no SIGNING_KEY secret (see RELEASING.md)."
+            exit 1
+          fi
+          umask 077
+          key="$RUNNER_TEMP/signing-key.pem"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$SIGNING_KEY" > "$key"
+
+          kid=$(jq -r '.kid' recommended-policies.json)
+          if [ "$kid" != "$KEY_ID" ]; then
+            echo "::error::the release file names key $kid, but this job signs with $KEY_ID"
+            exit 1
+          fi
+
+          openssl pkeyutl -sign -inkey "$key" -rawin -in recommended-policies.json -out "$RUNNER_TEMP/sig.bin"
+          openssl pkey -in "$key" -pubout -out "$RUNNER_TEMP/public.pem"
+          openssl pkeyutl -verify -pubin -inkey "$RUNNER_TEMP/public.pem" -rawin \
+            -in recommended-policies.json -sigfile "$RUNNER_TEMP/sig.bin"
+          jq -n --arg k "$KEY_ID" --arg s "$(base64 -w0 "$RUNNER_TEMP/sig.bin")" \
+            '{key_id: $k, signature: $s}' > recommended-policies.json.sig
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Run again after the copy below failed, the release is already out:
+          # leave it, so it keeps the bytes it was published with.
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME is already published; leaving it as it is."
+            exit 0
+          fi
+          providers=$(jq -r '.providers | keys | join(", ")' recommended-policies.json)
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$GITHUB_REF_NAME" \
+            --notes "Recommended policies for: ${providers:-no providers yet}. Add them with: swytchcode policy add --recommended <provider>" \
+            recommended-policies.json recommended-policies.json.sig
+
+      - name: Copy to the Swytchcode API
+        # The CLI downloads from the Swytchcode API first and from GitHub when
+        # that fails, so the release is out even if this step fails. What is
+        # uploaded is downloaded back from the GitHub release, so both copies
+        # are the same bytes, also when this job is run again.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPLOAD_TOKEN: ${{ secrets.SWYTCHCODE_UPLOAD_TOKEN }}
+          API_URL: ${{ vars.SWYTCHCODE_API_URL || 'https://api-v2.swytchcode.com' }}
+        run: |
+          if [ -z "$UPLOAD_TOKEN" ]; then
+            echo "::warning::The release environment has no SWYTCHCODE_UPLOAD_TOKEN secret, so the release wasn't copied to the Swytchcode API (see RELEASING.md)."
+            exit 0
+          fi
+          dir="$RUNNER_TEMP/published"
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir "$dir" \
+            --pattern recommended-policies.json --pattern recommended-policies.json.sig
+          base64 -w0 "$dir/recommended-policies.json" > "$RUNNER_TEMP/file.b64"
+          jq -n --rawfile f "$RUNNER_TEMP/file.b64" --rawfile s "$dir/recommended-policies.json.sig" \
+            '{file: $f, signature: $s}' > "$RUNNER_TEMP/upload.json"
+          curl --fail-with-body -sS -X POST "$API_URL/v3/recommended-policies/releases" \
+            -H "Authorization: Bearer $UPLOAD_TOKEN" -H 'Content-Type: application/json' \
+            --data-binary @"$RUNNER_TEMP/upload.json"

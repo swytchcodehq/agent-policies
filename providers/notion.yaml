@@ -1,0 +1,106 @@
+format: 1
+provider: notion
+api_base: https://api.notion.com
+spec: notion-mcp-server notion-openapi 2.0.0
+policies:
+  - id: trashing-pages-needs-approval
+    title: Moving pages to the trash needs approval
+    why: A trashed page disappears for everyone who uses it, along with every page inside it, until someone restores it.
+    risk: medium
+    match:
+      - method: PATCH
+        path: /v1/pages/{page_id}
+    when:
+      - field: in_trash
+        op: eq
+        value: true
+    action: require_approval
+    examples:
+      - call: PATCH /v1/pages/b55c9c91
+        body: { in_trash: true }
+        expect: require_approval
+      - call: PATCH /v1/pages/b55c9c91
+        body: { in_trash: false }
+        expect: allowed
+      - call: PATCH /v1/pages/b55c9c91
+        body: { properties: {} }
+        expect: allowed
+
+  - id: archiving-pages-needs-approval
+    title: Archiving pages needs approval
+    why: The older archived field moves a page to the trash just like in_trash does.
+    risk: medium
+    match:
+      - method: PATCH
+        path: /v1/pages/{page_id}
+    when:
+      - field: archived
+        op: eq
+        value: true
+    action: require_approval
+    examples:
+      - call: PATCH /v1/pages/b55c9c91
+        body: { archived: true }
+        expect: require_approval
+      - call: PATCH /v1/pages/b55c9c91
+        body: { archived: false }
+        expect: allowed
+
+  - id: deleting-blocks-needs-approval
+    title: Deleting blocks needs approval
+    why: Deleting a block moves it to the trash, and a block can be a whole page with everything inside it.
+    risk: medium
+    match:
+      - method: DELETE
+        path: /v1/blocks/{block_id}
+    action: require_approval
+    examples:
+      - call: DELETE /v1/blocks/9bc30ad4
+        expect: require_approval
+      - call: GET /v1/blocks/9bc30ad4
+        expect: allowed
+
+  - id: moving-pages-needs-approval
+    title: Moving pages to another parent needs approval
+    why: A page under a new parent can become visible to the people who can see that parent, and disappears from where its readers look for it.
+    risk: medium
+    match:
+      - method: POST
+        path: /v1/pages/{page_id}/move
+    action: require_approval
+    examples:
+      - call: POST /v1/pages/b55c9c91/move
+        body: { parent: { page_id: 1a2b3c4d } }
+        expect: require_approval
+      - call: GET /v1/pages/b55c9c91
+        expect: allowed
+
+  - id: schema-changes-need-approval
+    title: Changing a data source's properties needs approval
+    why: Removing or retyping a property changes or drops that value on every page in the data source.
+    risk: medium
+    match:
+      - method: PATCH
+        path: /v1/data_sources/{data_source_id}
+    action: require_approval
+    examples:
+      - call: PATCH /v1/data_sources/248104cd
+        body: { properties: { Status: null } }
+        expect: require_approval
+      - call: POST /v1/data_sources/248104cd/query
+        expect: allowed
+
+  - id: comments-are-logged
+    title: Comments are logged
+    why: Comments are seen by everyone who can see the page and can notify people mentioned in them.
+    risk: low
+    match:
+      - method: POST
+        path: /v1/comments
+    action: log
+    examples:
+      - call: POST /v1/comments
+        body: { parent: { page_id: b55c9c91 }, rich_text: [] }
+        expect: log
+      - call: GET /v1/comments
+        expect: allowed

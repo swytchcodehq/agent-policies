@@ -1,0 +1,309 @@
+format: 1
+provider: microsoft
+api_base: https://graph.microsoft.com/v1.0
+spec: msgraph-metadata openapi v1.0
+policies:
+  - id: sending-mail-needs-approval
+    title: Sending, replying to and forwarding email needs approval
+    why: Mail goes out in a person's name to anyone, and can't be called back once delivered.
+    risk: high
+    match:
+      - method: POST
+        path: /me/sendMail
+      - method: POST
+        path: /users/{user-id}/sendMail
+      - method: POST
+        path: /me/messages/{message-id}/send
+      - method: POST
+        path: /users/{user-id}/messages/{message-id}/send
+      - method: POST
+        path: /me/messages/{message-id}/reply
+      - method: POST
+        path: /users/{user-id}/messages/{message-id}/reply
+      - method: POST
+        path: /me/messages/{message-id}/replyAll
+      - method: POST
+        path: /users/{user-id}/messages/{message-id}/replyAll
+      - method: POST
+        path: /me/messages/{message-id}/forward
+      - method: POST
+        path: /users/{user-id}/messages/{message-id}/forward
+    action: require_approval
+    examples:
+      - call: POST /me/sendMail
+        expect: require_approval
+      - call: POST /users/adele@contoso.com/messages/AAMk1/forward
+        expect: require_approval
+      - call: GET /me/messages/AAMk1
+        expect: allowed
+
+  - id: mail-rule-changes-need-approval
+    title: Creating, changing or deleting inbox rules needs approval
+    why: A rule can forward or redirect every matching message to an outside address, or move and delete mail before the person sees it.
+    risk: critical
+    match:
+      - method: POST
+        path: /me/mailFolders/{mailFolder-id}/messageRules
+      - method: PATCH
+        path: /me/mailFolders/{mailFolder-id}/messageRules/{messageRule-id}
+      - method: DELETE
+        path: /me/mailFolders/{mailFolder-id}/messageRules/{messageRule-id}
+      - method: POST
+        path: /users/{user-id}/mailFolders/{mailFolder-id}/messageRules
+      - method: PATCH
+        path: /users/{user-id}/mailFolders/{mailFolder-id}/messageRules/{messageRule-id}
+      - method: DELETE
+        path: /users/{user-id}/mailFolders/{mailFolder-id}/messageRules/{messageRule-id}
+    action: require_approval
+    examples:
+      - call: POST /me/mailFolders/inbox/messageRules
+        body: { displayName: From partner, actions: { forwardTo: [] } }
+        expect: require_approval
+      - call: GET /me/mailFolders/inbox/messageRules
+        expect: allowed
+
+  - id: mailbox-settings-need-approval
+    title: Changing mailbox settings needs approval
+    why: Mailbox settings include automatic replies, which answer everyone who writes, and the time zone and working hours others plan meetings by.
+    risk: medium
+    match:
+      - method: PATCH
+        path: /me/mailboxSettings
+      - method: PATCH
+        path: /users/{user-id}/mailboxSettings
+    action: require_approval
+    examples:
+      - call: PATCH /me/mailboxSettings
+        body: { automaticRepliesSetting: { status: alwaysEnabled } }
+        expect: require_approval
+      - call: GET /me/mailboxSettings
+        expect: allowed
+
+  - id: no-permanent-deletes
+    title: Agents can't permanently delete mail or files
+    why: Permanently deleted messages can't be opened in Outlook, and permanently deleted files skip the recycle bin and can't be restored.
+    risk: critical
+    match:
+      - method: POST
+        path: /me/messages/{message-id}/permanentDelete
+      - method: POST
+        path: /users/{user-id}/messages/{message-id}/permanentDelete
+      - method: POST
+        path: /drives/{drive-id}/items/{driveItem-id}/permanentDelete
+    action: deny
+    examples:
+      - call: POST /me/messages/AAMk1/permanentDelete
+        expect: deny
+      - call: POST /drives/b!x/items/01ABC/permanentDelete
+        expect: deny
+      - call: DELETE /me/messages/AAMk1
+        expect: allowed
+
+  - id: file-sharing-needs-approval
+    title: Sharing files and creating sharing links needs approval
+    why: A sharing link can let anyone with the link open the file without signing in, and an invitation can reach people outside the organization.
+    risk: high
+    match:
+      - method: POST
+        path: /drives/{drive-id}/items/{driveItem-id}/invite
+      - method: POST
+        path: /drives/{drive-id}/items/{driveItem-id}/createLink
+    action: require_approval
+    examples:
+      - call: POST /drives/b!x/items/01ABC/createLink
+        body: { type: view, scope: anonymous }
+        expect: require_approval
+      - call: POST /drives/b!x/items/01ABC/invite
+        expect: require_approval
+      - call: GET /drives/b!x/items/01ABC
+        expect: allowed
+
+  - id: file-deletion-needs-approval
+    title: Deleting files and folders needs approval
+    why: Deleting a folder deletes everything in it for everyone it is shared with. Items go to the recycle bin, where they can be restored for a while.
+    risk: medium
+    match:
+      - method: DELETE
+        path: /drives/{drive-id}/items/{driveItem-id}
+    action: require_approval
+    examples:
+      - call: DELETE /drives/b!x/items/01ABC
+        expect: require_approval
+      - call: GET /drives/b!x/items/01ABC
+        expect: allowed
+
+  - id: user-changes-need-approval
+    title: Creating, changing, deleting and signing out users needs approval
+    why: These calls create and remove accounts, can reset passwords or disable sign-in, and sign people out of every session.
+    risk: high
+    match:
+      - method: POST
+        path: /users
+      - method: PATCH
+        path: /users/{user-id}
+      - method: DELETE
+        path: /users/{user-id}
+      - method: POST
+        path: /users/{user-id}/revokeSignInSessions
+    action: require_approval
+    examples:
+      - call: DELETE /users/adele@contoso.com
+        expect: require_approval
+      - call: PATCH /users/adele@contoso.com
+        body: { accountEnabled: false }
+        expect: require_approval
+      - call: GET /users/adele@contoso.com
+        expect: allowed
+
+  - id: role-and-permission-grants-need-approval
+    title: Assigning directory roles and granting app permissions needs approval
+    why: A role or a permission grant can give a person or an app admin rights over the whole tenant.
+    risk: critical
+    match:
+      - method: POST
+        path: /roleManagement/directory/roleAssignments
+      - method: POST
+        path: /directoryRoles/{directoryRole-id}/members/$ref
+      - method: POST
+        path: /servicePrincipals/{servicePrincipal-id}/appRoleAssignments
+      - method: POST
+        path: /servicePrincipals/{servicePrincipal-id}/appRoleAssignedTo
+      - method: POST
+        path: /oauth2PermissionGrants
+    action: require_approval
+    examples:
+      - call: POST /roleManagement/directory/roleAssignments
+        body: { roleDefinitionId: 62e90394-69f5-4237-9190-012177145e10, principalId: abc, directoryScopeId: / }
+        expect: require_approval
+      - call: POST /oauth2PermissionGrants
+        expect: require_approval
+      - call: GET /roleManagement/directory/roleAssignments
+        expect: allowed
+
+  - id: no-app-credentials
+    title: Agents can't add passwords or keys to apps
+    why: The new secret is returned in the response, so it lands in the agent's context, and it lets whoever holds it act as the app.
+    risk: critical
+    match:
+      - method: POST
+        path: /applications/{application-id}/addPassword
+      - method: POST
+        path: /applications/{application-id}/addKey
+      - method: POST
+        path: /servicePrincipals/{servicePrincipal-id}/addPassword
+      - method: POST
+        path: /servicePrincipals/{servicePrincipal-id}/addKey
+    action: deny
+    examples:
+      - call: POST /applications/00000000-0000-0000-0000-000000000001/addPassword
+        expect: deny
+      - call: GET /applications/00000000-0000-0000-0000-000000000001
+        expect: allowed
+
+  - id: app-registration-changes-need-approval
+    title: Changing or deleting app registrations needs approval
+    why: An app's settings include where sign-in tokens are sent, so a changed redirect address can hand tokens to someone else.
+    risk: high
+    match:
+      - method: PATCH
+        path: /applications/{application-id}
+      - method: DELETE
+        path: /applications/{application-id}
+    action: require_approval
+    examples:
+      - call: PATCH /applications/00000000-0000-0000-0000-000000000001
+        body: { web: { redirectUris: ["https://example.com/callback"] } }
+        expect: require_approval
+      - call: GET /applications/00000000-0000-0000-0000-000000000001
+        expect: allowed
+
+  - id: group-changes-need-approval
+    title: Adding group members or owners and deleting groups needs approval
+    why: Group membership grants access to the group's mail, files, Teams and anything shared with the group.
+    risk: high
+    match:
+      - method: POST
+        path: /groups/{group-id}/members/$ref
+      - method: POST
+        path: /groups/{group-id}/owners/$ref
+      - method: DELETE
+        path: /groups/{group-id}
+    action: require_approval
+    examples:
+      - call: POST /groups/02bd9fd6/members/$ref
+        expect: require_approval
+      - call: DELETE /groups/02bd9fd6
+        expect: require_approval
+      - call: GET /groups/02bd9fd6
+        expect: allowed
+
+  - id: conditional-access-changes-need-approval
+    title: Changing Conditional Access policies needs approval
+    why: Conditional Access decides who must use multi-factor authentication and from where people can sign in. Loosening it opens the whole tenant.
+    risk: critical
+    match:
+      - method: POST
+        path: /identity/conditionalAccess/policies
+      - method: PATCH
+        path: /identity/conditionalAccess/policies/{conditionalAccessPolicy-id}
+      - method: DELETE
+        path: /identity/conditionalAccess/policies/{conditionalAccessPolicy-id}
+    action: require_approval
+    examples:
+      - call: DELETE /identity/conditionalAccess/policies/4b6a3c1e
+        expect: require_approval
+      - call: GET /identity/conditionalAccess/policies
+        expect: allowed
+
+  - id: guest-invitations-need-approval
+    title: Inviting guest users needs approval
+    why: A guest from outside the organization gets an account in the tenant.
+    risk: high
+    match:
+      - method: POST
+        path: /invitations
+    action: require_approval
+    examples:
+      - call: POST /invitations
+        body: { invitedUserEmailAddress: someone@example.com, inviteRedirectUrl: "https://myapps.microsoft.com" }
+        expect: require_approval
+      - call: GET /invitations
+        expect: allowed
+
+  - id: chat-messages-need-approval
+    title: Posting Teams channel and chat messages needs approval
+    why: Messages go out in a person's name to everyone in the channel or chat.
+    risk: medium
+    match:
+      - method: POST
+        path: /teams/{team-id}/channels/{channel-id}/messages
+      - method: POST
+        path: /chats/{chat-id}/messages
+    action: require_approval
+    examples:
+      - call: POST /chats/19:abc/messages
+        body: { body: { content: Hello } }
+        expect: require_approval
+      - call: GET /chats/19:abc/messages
+        expect: allowed
+
+  - id: cancelling-meetings-needs-approval
+    title: Cancelling or deleting calendar events needs approval
+    why: Cancelling a meeting sends a cancellation to every attendee.
+    risk: medium
+    match:
+      - method: POST
+        path: /me/events/{event-id}/cancel
+      - method: POST
+        path: /users/{user-id}/events/{event-id}/cancel
+      - method: DELETE
+        path: /me/events/{event-id}
+      - method: DELETE
+        path: /users/{user-id}/events/{event-id}
+    action: require_approval
+    examples:
+      - call: POST /me/events/AAMk2/cancel
+        body: { comment: Cancelling }
+        expect: require_approval
+      - call: GET /me/events/AAMk2
+        expect: allowed

@@ -1,0 +1,368 @@
+format: 1
+provider: github
+api_base: https://api.github.com
+spec: github rest-api-description api.github.com 1.1.4
+policies:
+  - id: no-repo-deletion
+    title: Agents can't delete repositories
+    why: Deleting a repository removes its code, issues and team permissions. GitHub can restore some deleted repositories within 90 days, but not all.
+    risk: critical
+    match:
+      - method: DELETE
+        path: /repos/{owner}/{repo}
+    action: deny
+    examples:
+      - call: DELETE /repos/acme/api
+        expect: deny
+      - call: GET /repos/acme/api
+        expect: allowed
+
+  - id: no-org-deletion
+    title: Agents can't delete organizations
+    why: Deleting an organization deletes every repository in it.
+    risk: critical
+    match:
+      - method: DELETE
+        path: /orgs/{org}
+    action: deny
+    examples:
+      - call: DELETE /orgs/acme
+        expect: deny
+      - call: GET /orgs/acme
+        expect: allowed
+
+  - id: repo-transfer-needs-approval
+    title: Transferring a repository needs approval
+    why: The new owner takes control of the repository and decides who can see and change it.
+    risk: critical
+    match:
+      - method: POST
+        path: /repos/{owner}/{repo}/transfer
+    action: require_approval
+    examples:
+      - call: POST /repos/acme/api/transfer
+        body: { new_owner: someone-else }
+        expect: require_approval
+      - call: GET /repos/acme/api
+        expect: allowed
+
+  - id: making-repo-public-needs-approval
+    title: Making a repository public needs approval
+    why: The code, its history and anything committed by mistake become visible to everyone who can visit GitHub.
+    risk: critical
+    match:
+      - method: PATCH
+        path: /repos/{owner}/{repo}
+    when:
+      - field: visibility
+        op: eq
+        value: public
+    action: require_approval
+    examples:
+      - call: PATCH /repos/acme/api
+        body: { visibility: public }
+        expect: require_approval
+      - call: PATCH /repos/acme/api
+        body: { visibility: private }
+        expect: allowed
+      - call: PATCH /repos/acme/api
+        body: { description: New description }
+        expect: allowed
+
+  - id: unsetting-private-needs-approval
+    title: Setting a repository's private flag to false needs approval
+    why: The older private field makes a repository public just like visibility does.
+    risk: critical
+    match:
+      - method: PATCH
+        path: /repos/{owner}/{repo}
+    when:
+      - field: private
+        op: eq
+        value: false
+    action: require_approval
+    examples:
+      - call: PATCH /repos/acme/api
+        body: { private: false }
+        expect: require_approval
+      - call: PATCH /repos/acme/api
+        body: { private: true }
+        expect: allowed
+
+  - id: org-settings-need-approval
+    title: Changing organization settings needs approval
+    why: Organization settings decide the default access every member has to every repository, and who can create, fork or publish them.
+    risk: high
+    match:
+      - method: PATCH
+        path: /orgs/{org}
+    action: require_approval
+    examples:
+      - call: PATCH /orgs/acme
+        body: { default_repository_permission: admin }
+        expect: require_approval
+      - call: GET /orgs/acme
+        expect: allowed
+
+  - id: branch-protection-changes-need-approval
+    title: Changing branch protection or rulesets needs approval
+    why: Protections stop force pushes, unreviewed merges and deleted branches. An agent that can loosen them can then do all of those.
+    risk: high
+    match:
+      - method: PUT
+        path: /repos/{owner}/{repo}/branches/{branch}/protection
+      - method: DELETE
+        path: /repos/{owner}/{repo}/branches/{branch}/protection
+      - method: POST
+        path: /repos/{owner}/{repo}/rulesets
+      - method: PUT
+        path: /repos/{owner}/{repo}/rulesets/{ruleset_id}
+      - method: DELETE
+        path: /repos/{owner}/{repo}/rulesets/{ruleset_id}
+      - method: POST
+        path: /orgs/{org}/rulesets
+      - method: PUT
+        path: /orgs/{org}/rulesets/{ruleset_id}
+      - method: DELETE
+        path: /orgs/{org}/rulesets/{ruleset_id}
+    action: require_approval
+    examples:
+      - call: DELETE /repos/acme/api/branches/main/protection
+        expect: require_approval
+      - call: PUT /repos/acme/api/rulesets/42
+        expect: require_approval
+      - call: GET /repos/acme/api/branches/main/protection
+        expect: allowed
+      - call: GET /repos/acme/api/rulesets
+        expect: allowed
+
+  - id: merging-needs-approval
+    title: Merging pull requests and branches needs approval
+    why: A merge puts the agent's changes, or someone else's, on a branch that may deploy or ship.
+    risk: medium
+    match:
+      - method: PUT
+        path: /repos/{owner}/{repo}/pulls/{pull_number}/merge
+      - method: POST
+        path: /repos/{owner}/{repo}/merges
+    action: require_approval
+    examples:
+      - call: PUT /repos/acme/api/pulls/7/merge
+        expect: require_approval
+      - call: POST /repos/acme/api/merges
+        body: { base: main, head: feature }
+        expect: require_approval
+      - call: GET /repos/acme/api/pulls/7/merge
+        expect: allowed
+
+  - id: releases-need-approval
+    title: Publishing, changing or deleting releases needs approval
+    why: Releases are what users download and install, and a release can trigger publishing workflows.
+    risk: medium
+    match:
+      - method: POST
+        path: /repos/{owner}/{repo}/releases
+      - method: PATCH
+        path: /repos/{owner}/{repo}/releases/{release_id}
+      - method: DELETE
+        path: /repos/{owner}/{repo}/releases/{release_id}
+    action: require_approval
+    examples:
+      - call: POST /repos/acme/api/releases
+        body: { tag_name: v1.2.0 }
+        expect: require_approval
+      - call: DELETE /repos/acme/api/releases/99
+        expect: require_approval
+      - call: GET /repos/acme/api/releases
+        expect: allowed
+
+  - id: access-changes-need-approval
+    title: Adding or removing people and teams needs approval
+    why: These calls decide who can read and change repositories, and removing someone can lock out the person who should fix a problem.
+    risk: high
+    match:
+      - method: PUT
+        path: /repos/{owner}/{repo}/collaborators/{username}
+      - method: DELETE
+        path: /repos/{owner}/{repo}/collaborators/{username}
+      - method: PUT
+        path: /orgs/{org}/memberships/{username}
+      - method: DELETE
+        path: /orgs/{org}/memberships/{username}
+      - method: DELETE
+        path: /orgs/{org}/members/{username}
+      - method: PUT
+        path: /orgs/{org}/outside_collaborators/{username}
+      - method: DELETE
+        path: /orgs/{org}/outside_collaborators/{username}
+      - method: PUT
+        path: /orgs/{org}/teams/{team_slug}/memberships/{username}
+      - method: DELETE
+        path: /orgs/{org}/teams/{team_slug}/memberships/{username}
+      - method: PUT
+        path: /orgs/{org}/teams/{team_slug}/repos/{owner}/{repo}
+      - method: DELETE
+        path: /orgs/{org}/teams/{team_slug}/repos/{owner}/{repo}
+    action: require_approval
+    examples:
+      - call: PUT /repos/acme/api/collaborators/octocat
+        body: { permission: admin }
+        expect: require_approval
+      - call: DELETE /orgs/acme/members/octocat
+        expect: require_approval
+      - call: GET /repos/acme/api/collaborators/octocat
+        expect: allowed
+
+  - id: new-keys-need-approval
+    title: Adding deploy keys or SSH keys needs approval
+    why: Whoever holds the private half of a new key can read, and often push to, the code without a password or token.
+    risk: critical
+    match:
+      - method: POST
+        path: /repos/{owner}/{repo}/keys
+      - method: POST
+        path: /user/keys
+    action: require_approval
+    examples:
+      - call: POST /repos/acme/api/keys
+        body: { title: deploy, key: "ssh-ed25519 AAAA", read_only: false }
+        expect: require_approval
+      - call: POST /user/keys
+        expect: require_approval
+      - call: GET /repos/acme/api/keys
+        expect: allowed
+
+  - id: secret-changes-need-approval
+    title: Setting or deleting Actions, Dependabot and Codespaces secrets needs approval
+    why: Workflows use these secrets to deploy and publish. Replacing one can send a workflow's credentials or output somewhere else, and deleting one breaks it.
+    risk: high
+    match:
+      - method: PUT
+        path: /repos/{owner}/{repo}/actions/secrets/{secret_name}
+      - method: DELETE
+        path: /repos/{owner}/{repo}/actions/secrets/{secret_name}
+      - method: PUT
+        path: /orgs/{org}/actions/secrets/{secret_name}
+      - method: DELETE
+        path: /orgs/{org}/actions/secrets/{secret_name}
+      - method: PUT
+        path: /repos/{owner}/{repo}/dependabot/secrets/{secret_name}
+      - method: DELETE
+        path: /repos/{owner}/{repo}/dependabot/secrets/{secret_name}
+      - method: PUT
+        path: /orgs/{org}/dependabot/secrets/{secret_name}
+      - method: DELETE
+        path: /orgs/{org}/dependabot/secrets/{secret_name}
+      - method: PUT
+        path: /repos/{owner}/{repo}/codespaces/secrets/{secret_name}
+      - method: DELETE
+        path: /repos/{owner}/{repo}/codespaces/secrets/{secret_name}
+      - method: PUT
+        path: /orgs/{org}/codespaces/secrets/{secret_name}
+      - method: DELETE
+        path: /orgs/{org}/codespaces/secrets/{secret_name}
+    action: require_approval
+    examples:
+      - call: PUT /repos/acme/api/actions/secrets/NPM_TOKEN
+        expect: require_approval
+      - call: DELETE /orgs/acme/dependabot/secrets/REGISTRY_TOKEN
+        expect: require_approval
+      - call: GET /repos/acme/api/actions/secrets/NPM_TOKEN
+        expect: allowed
+
+  - id: actions-settings-need-approval
+    title: Changing Actions permissions and deployment environments needs approval
+    why: These settings decide which actions can run and which reviews a deployment waits for.
+    risk: high
+    match:
+      - method: PUT
+        path: /repos/{owner}/{repo}/actions/permissions
+      - method: PUT
+        path: /orgs/{org}/actions/permissions
+      - method: PUT
+        path: /repos/{owner}/{repo}/environments/{environment_name}
+      - method: DELETE
+        path: /repos/{owner}/{repo}/environments/{environment_name}
+    action: require_approval
+    examples:
+      - call: PUT /repos/acme/api/actions/permissions
+        body: { enabled: true, allowed_actions: all }
+        expect: require_approval
+      - call: DELETE /repos/acme/api/environments/production
+        expect: require_approval
+      - call: GET /repos/acme/api/actions/permissions
+        expect: allowed
+
+  - id: webhooks-need-approval
+    title: Adding repository or organization webhooks needs approval
+    why: A webhook sends repository events, including code changes and issue contents, to any URL.
+    risk: high
+    match:
+      - method: POST
+        path: /repos/{owner}/{repo}/hooks
+      - method: POST
+        path: /orgs/{org}/hooks
+    action: require_approval
+    examples:
+      - call: POST /repos/acme/api/hooks
+        body: { config: { url: "https://example.com/hook" } }
+        expect: require_approval
+      - call: GET /repos/acme/api/hooks
+        expect: allowed
+
+  - id: production-deployments-need-approval
+    title: Deployments to production need approval
+    why: A production deployment changes what customers use.
+    risk: high
+    match:
+      - method: POST
+        path: /repos/{owner}/{repo}/deployments
+    when:
+      - field: environment
+        op: in
+        value: [production, prod]
+    action: require_approval
+    examples:
+      - call: POST /repos/acme/api/deployments
+        body: { ref: main, environment: production }
+        expect: require_approval
+      - call: POST /repos/acme/api/deployments
+        body: { ref: main, environment: staging }
+        expect: allowed
+
+  - id: workflow-runs-are-logged
+    title: Starting workflows is logged
+    why: A started workflow can build, deploy or publish with the repository's secrets, so it is worth knowing how often an agent does it.
+    risk: medium
+    match:
+      - method: POST
+        path: /repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches
+      - method: POST
+        path: /repos/{owner}/{repo}/dispatches
+    action: log
+    examples:
+      - call: POST /repos/acme/api/actions/workflows/deploy.yml/dispatches
+        body: { ref: main }
+        expect: log
+      - call: GET /repos/acme/api/actions/workflows/deploy.yml
+        expect: allowed
+
+  - id: public-gists-need-approval
+    title: Creating public gists needs approval
+    why: A public gist can be found by anyone, so pasted code, logs or keys leak.
+    risk: medium
+    match:
+      - method: POST
+        path: /gists
+    when:
+      - field: public
+        op: eq
+        value: true
+    action: require_approval
+    examples:
+      - call: POST /gists
+        body: { public: true, files: { "notes.txt": { content: hello } } }
+        expect: require_approval
+      - call: POST /gists
+        body: { public: false, files: { "notes.txt": { content: hello } } }
+        expect: allowed

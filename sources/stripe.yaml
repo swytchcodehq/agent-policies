@@ -1,0 +1,157 @@
+# Where each policy in providers/stripe.yaml comes from. See SOURCES.md.
+provider: stripe
+reviewed_at: 2026-12-09
+policies:
+  refunds-need-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Refund and cancel payments
+        url: https://docs.stripe.com/refunds
+        section: Cancel a refund
+        says: Some card refunds can be cancelled for a short time, and only in the Dashboard. Other refunds can be cancelled only while Stripe is still collecting the customer's bank details.
+
+  large-payments-need-approval:
+    authority: swytchcode_default
+    confidence: medium
+    note: The 1,000 threshold is a starting point. Lower it, or add currencies, to match the business.
+    evidence:
+      - title: Create a PaymentIntent
+        url: https://docs.stripe.com/api/payment_intents/create
+        section: amount
+        says: amount is a positive integer in the smallest currency unit, for example 100 cents to charge $1.00.
+
+  payouts-daily-total:
+    authority: swytchcode_default
+    confidence: medium
+    note: The 10,000 a day threshold is a starting point.
+    evidence:
+      - title: Create a payout
+        url: https://docs.stripe.com/api/payouts/create
+        section: Create a payout
+        says: A payout sends funds to your own bank account, and the Stripe balance must cover it.
+
+  transfers-need-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Create a transfer
+        url: https://docs.stripe.com/api/transfers/create
+        section: Create a transfer
+        says: A transfer sends funds from your Stripe account to a connected account.
+
+  payout-destination-changes-need-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Create a bank account
+        url: https://docs.stripe.com/api/external_account_bank_accounts/create
+        section: Create a bank account
+        says: A new bank account becomes the default for its currency if the owner has no other external account in that currency, or if default_for_currency is true.
+
+  no-customer-deletion:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Delete a customer
+        url: https://docs.stripe.com/api/customers/delete
+        section: Delete a customer
+        says: Permanently deletes a customer. It cannot be undone. Also immediately cancels any active subscriptions on the customer.
+
+  no-connected-account-deletion:
+    authority: swytchcode_default
+    confidence: medium
+    evidence:
+      - title: Delete an account
+        url: https://docs.stripe.com/api/accounts/delete
+        section: Delete an account
+        says: Platforms can delete accounts they manage. Live-mode accounts can be deleted once all balances are zero, except accounts where Stripe is responsible for negative balances.
+
+  closing-disputes-needs-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Close a dispute
+        url: https://docs.stripe.com/api/disputes/close
+        section: Close a dispute
+        says: Closing a dispute accepts it as lost and changes its status from needs_response to lost. Closing a dispute is irreversible.
+
+  subscription-cancellation-needs-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Cancel a subscription
+        url: https://docs.stripe.com/api/subscriptions/cancel
+        section: Cancel a subscription
+        says: Cancels a subscription immediately. The customer won't be charged again. After it is cancelled, the subscription is largely immutable; only its metadata and cancellation_details can change.
+
+  invoice-void-and-credit-needs-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Void an invoice
+        url: https://docs.stripe.com/api/invoices/void
+        section: Void an invoice
+        says: Marks a finalized invoice as void. This cannot be undone.
+      - title: Create a credit note
+        url: https://docs.stripe.com/api/credit_notes/create
+        section: Create a credit note
+        says: A credit note can refund the customer, credit their balance, or reduce what they owe.
+
+  paying-invoices-needs-approval:
+    authority: swytchcode_default
+    confidence: medium
+    evidence:
+      - title: Pay an invoice
+        url: https://docs.stripe.com/api/invoices/pay
+        section: Pay an invoice
+        says: Attempts payment on an invoice out of the normal collection schedule.
+
+  webhook-endpoint-changes-need-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Stripe best-practices agent skill
+        url: https://github.com/stripe/ai/blob/main/skills/stripe-best-practices/SKILL.md
+        section: Critical rules
+        says: Webhooks are recommended for every payment integration and required for subscriptions and asynchronous payment methods. Fulfilment belongs in a webhook handler.
+      - title: Stripe best-practices skill, security reference
+        url: https://github.com/stripe/ai/blob/main/skills/stripe-best-practices/references/security.md
+        section: Webhook security
+        says: Verify every webhook's signature. Webhook signing secrets need the same care as secret API keys.
+
+  issuing-cards-need-approval:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Create a card
+        url: https://docs.stripe.com/api/issuing/cards/create
+        section: Create a card
+        says: Creates an Issuing Card object.
+
+  dashboard-login-links-need-approval:
+    authority: swytchcode_default
+    confidence: medium
+    evidence:
+      - title: Create a login link
+        url: https://docs.stripe.com/api/accounts/login_link/create
+        section: Create a login link
+        says: Creates a login link for a connected account to access the Express Dashboard.
+
+  no-reading-app-secrets:
+    authority: swytchcode_default
+    confidence: high
+    evidence:
+      - title: Stripe best-practices skill, security reference
+        url: https://github.com/stripe/ai/blob/main/skills/stripe-best-practices/references/security.md
+        section: API keys
+        says: Never share secret keys with third parties. Code must never log keys or include them in error messages or analytics.
+
+  app-secret-changes-need-approval:
+    authority: swytchcode_default
+    confidence: medium
+    evidence:
+      - title: Secret Store API
+        url: https://docs.stripe.com/stripe-apps/store-secrets
+        section: Secret Store API
+        says: Use the Secret Store API to persist sensitive data, such as authentication credentials.

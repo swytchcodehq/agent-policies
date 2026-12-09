@@ -1,0 +1,340 @@
+format: 1
+provider: stripe
+api_base: https://api.stripe.com
+spec: stripe-openapi 2026-09-30.endive
+policies:
+  - id: refunds-need-approval
+    title: Refunds need a person's approval
+    why: Money goes back to the customer. Most refunds can't be cancelled through the API once they are made.
+    risk: high
+    match:
+      - method: POST
+        path: /v1/refunds
+      - method: POST
+        path: /v1/charges/{charge}/refunds
+      - method: POST
+        path: /v1/charges/{charge}/refund
+      - method: POST
+        path: /v1/application_fees/{id}/refunds
+      - method: POST
+        path: /v1/application_fees/{id}/refund
+    action: require_approval
+    examples:
+      - call: POST /v1/refunds
+        body: { charge: ch_123 }
+        expect: require_approval
+      - call: POST /v1/charges/ch_123/refunds
+        expect: require_approval
+      - call: GET /v1/refunds
+        expect: allowed
+      - call: GET /v1/charges/ch_123/refunds
+        expect: allowed
+
+  - id: large-payments-need-approval
+    title: Payments over 1,000 USD, EUR or GBP need approval
+    why: Limits what a looping or misled agent can charge a customer in one call. Amounts are in cents, so 100000 is 1,000.00.
+    risk: high
+    match:
+      - method: POST
+        path: /v1/payment_intents
+      - method: POST
+        path: /v1/charges
+    when:
+      - field: currency
+        op: in
+        value: [usd, eur, gbp]
+      - field: amount
+        op: gt
+        value: 100000
+    action: require_approval
+    examples:
+      - call: POST /v1/payment_intents
+        body: { amount: 250000, currency: usd }
+        expect: require_approval
+      - call: POST /v1/charges
+        body: { amount: 150000, currency: EUR }
+        expect: require_approval
+      - call: POST /v1/payment_intents
+        body: { amount: 100000, currency: gbp }
+        expect: allowed
+      - call: POST /v1/payment_intents
+        body: { amount: 500, currency: usd }
+        expect: allowed
+
+  - id: payouts-daily-total
+    title: Payouts over 10,000 USD, EUR or GBP in a day need approval
+    why: Many small payouts to the bank add up to the same loss as one large one. Each currency has its own total; amounts are in cents.
+    risk: critical
+    match:
+      - method: POST
+        path: /v1/payouts
+    when:
+      - field: currency
+        op: in
+        value: [usd, eur, gbp]
+    limit:
+      sum: amount
+      max: 1000000
+      window: 24h
+    action: require_approval
+    examples:
+      - call: POST /v1/payouts
+        body: { amount: 1500000, currency: usd }
+        expect: require_approval
+      - call: POST /v1/payouts
+        body: { amount: 200000, currency: usd }
+        expect: allowed
+      - call: POST /v1/payouts
+        body: { amount: 200000, currency: usd }
+        before:
+          - call: POST /v1/payouts
+            body: { amount: 450000, currency: usd }
+            times: 2
+            ago: 1h
+        expect: require_approval
+      - call: POST /v1/payouts
+        body: { amount: 200000, currency: usd }
+        before:
+          - call: POST /v1/payouts
+            body: { amount: 450000, currency: eur }
+            times: 2
+          - call: POST /v1/payouts
+            body: { amount: 450000, currency: usd }
+            times: 2
+            ago: 25h
+        expect: allowed
+
+  - id: transfers-need-approval
+    title: Transfers to other accounts need approval
+    why: Money leaves the Stripe balance for a connected account or an outside bank account, and the agent chooses where it goes.
+    risk: high
+    match:
+      - method: POST
+        path: /v1/transfers
+      - method: POST
+        path: /v1/treasury/outbound_payments
+      - method: POST
+        path: /v1/treasury/outbound_transfers
+    action: require_approval
+    examples:
+      - call: POST /v1/transfers
+        body: { amount: 400, currency: usd, destination: acct_123 }
+        expect: require_approval
+      - call: POST /v1/treasury/outbound_payments
+        expect: require_approval
+      - call: GET /v1/transfers
+        expect: allowed
+
+  - id: payout-destination-changes-need-approval
+    title: Changing a connected account's bank account or card needs approval
+    why: These are where payouts go. A new bank account can become the default for its currency, so the next payout could reach someone else.
+    risk: critical
+    match:
+      - method: POST
+        path: /v1/accounts/{account}/external_accounts
+      - method: POST
+        path: /v1/accounts/{account}/external_accounts/{id}
+      - method: DELETE
+        path: /v1/accounts/{account}/external_accounts/{id}
+      - method: POST
+        path: /v1/accounts/{account}/bank_accounts
+      - method: POST
+        path: /v1/accounts/{account}/bank_accounts/{id}
+      - method: DELETE
+        path: /v1/accounts/{account}/bank_accounts/{id}
+    action: require_approval
+    examples:
+      - call: POST /v1/accounts/acct_123/external_accounts
+        body: { external_account: btok_123 }
+        expect: require_approval
+      - call: DELETE /v1/accounts/acct_123/bank_accounts/ba_123
+        expect: require_approval
+      - call: GET /v1/accounts/acct_123/external_accounts
+        expect: allowed
+
+  - id: no-customer-deletion
+    title: Agents can't delete customers
+    why: Deleting a customer can't be undone and immediately cancels their active subscriptions.
+    risk: critical
+    match:
+      - method: DELETE
+        path: /v1/customers/{customer}
+    action: deny
+    examples:
+      - call: DELETE /v1/customers/cus_123
+        expect: deny
+      - call: GET /v1/customers/cus_123
+        expect: allowed
+      - call: DELETE /v1/customers/cus_123/discount
+        expect: allowed
+
+  - id: no-connected-account-deletion
+    title: Agents can't delete connected accounts
+    why: Deleting a connected account removes a business from the platform, along with its access to payouts and its Dashboard.
+    risk: critical
+    match:
+      - method: DELETE
+        path: /v1/accounts/{account}
+    action: deny
+    examples:
+      - call: DELETE /v1/accounts/acct_123
+        expect: deny
+      - call: GET /v1/accounts/acct_123
+        expect: allowed
+
+  - id: closing-disputes-needs-approval
+    title: Closing a dispute needs approval
+    why: Closing a dispute accepts it as lost, and Stripe says closing is irreversible.
+    risk: high
+    match:
+      - method: POST
+        path: /v1/disputes/{dispute}/close
+      - method: POST
+        path: /v1/charges/{charge}/dispute/close
+    action: require_approval
+    examples:
+      - call: POST /v1/disputes/dp_123/close
+        expect: require_approval
+      - call: POST /v1/disputes/dp_123
+        expect: allowed
+
+  - id: subscription-cancellation-needs-approval
+    title: Cancelling a subscription needs approval
+    why: Cancellation is immediate, the customer isn't charged again, and a cancelled subscription can't be changed back.
+    risk: high
+    match:
+      - method: DELETE
+        path: /v1/subscriptions/{subscription_exposed_id}
+      - method: DELETE
+        path: /v1/customers/{customer}/subscriptions/{subscription_exposed_id}
+    action: require_approval
+    examples:
+      - call: DELETE /v1/subscriptions/sub_123
+        expect: require_approval
+      - call: GET /v1/subscriptions/sub_123
+        expect: allowed
+      - call: DELETE /v1/subscriptions/sub_123/discount
+        expect: allowed
+
+  - id: invoice-void-and-credit-needs-approval
+    title: Voiding invoices and issuing credit notes need approval
+    why: Voiding a finalized invoice can't be undone, and a credit note can refund money or credit the customer's balance.
+    risk: high
+    match:
+      - method: POST
+        path: /v1/invoices/{invoice}/void
+      - method: POST
+        path: /v1/credit_notes
+      - method: POST
+        path: /v1/credit_notes/{id}/void
+    action: require_approval
+    examples:
+      - call: POST /v1/invoices/in_123/void
+        expect: require_approval
+      - call: POST /v1/credit_notes
+        body: { invoice: in_123 }
+        expect: require_approval
+      - call: POST /v1/invoices/in_123/finalize
+        expect: allowed
+      - call: GET /v1/credit_notes
+        expect: allowed
+
+  - id: paying-invoices-needs-approval
+    title: Paying an invoice outside its schedule needs approval
+    why: Payment is taken at once, outside the invoice's normal collection schedule, without the customer taking part.
+    risk: high
+    match:
+      - method: POST
+        path: /v1/invoices/{invoice}/pay
+    action: require_approval
+    examples:
+      - call: POST /v1/invoices/in_123/pay
+        expect: require_approval
+      - call: POST /v1/invoices/in_123/send
+        expect: allowed
+
+  - id: webhook-endpoint-changes-need-approval
+    title: Adding, changing or removing webhook endpoints needs approval
+    why: A new endpoint receives events with customer and payment details at any URL, and removing one can stop fulfilment, which Stripe says belongs in webhook handlers.
+    risk: high
+    match:
+      - method: POST
+        path: /v1/webhook_endpoints
+      - method: POST
+        path: /v1/webhook_endpoints/{webhook_endpoint}
+      - method: DELETE
+        path: /v1/webhook_endpoints/{webhook_endpoint}
+    action: require_approval
+    examples:
+      - call: POST /v1/webhook_endpoints
+        body: { url: "https://example.com/hook", enabled_events: ["charge.succeeded"] }
+        expect: require_approval
+      - call: DELETE /v1/webhook_endpoints/we_123
+        expect: require_approval
+      - call: GET /v1/webhook_endpoints
+        expect: allowed
+
+  - id: issuing-cards-need-approval
+    title: Creating Issuing cards needs approval
+    why: A new card can make purchases paid from the Issuing balance.
+    risk: high
+    match:
+      - method: POST
+        path: /v1/issuing/cards
+    action: require_approval
+    examples:
+      - call: POST /v1/issuing/cards
+        body: { cardholder: ich_123, currency: usd, type: virtual }
+        expect: require_approval
+      - call: GET /v1/issuing/cards
+        expect: allowed
+
+  - id: dashboard-login-links-need-approval
+    title: Creating login links for connected accounts needs approval
+    why: A login link opens a connected account's Express Dashboard for whoever has the link.
+    risk: medium
+    match:
+      - method: POST
+        path: /v1/accounts/{account}/login_links
+    action: require_approval
+    examples:
+      - call: POST /v1/accounts/acct_123/login_links
+        expect: require_approval
+      - call: GET /v1/accounts/acct_123
+        expect: allowed
+
+  - id: no-reading-app-secrets
+    title: Agents can't read secrets from the Stripe Apps secret store
+    why: The secret store holds credentials for other services. An agent that reads one has it in its context, where a prompt injection can leak it.
+    risk: critical
+    match:
+      - method: GET
+        path: /v1/apps/secrets/find
+      - method: GET
+        path: /v1/apps/secrets
+    action: deny
+    examples:
+      - call: GET /v1/apps/secrets/find
+        expect: deny
+      - call: GET /v1/apps/secrets
+        expect: deny
+      - call: POST /v1/apps/secrets
+        expect: allowed
+
+  - id: app-secret-changes-need-approval
+    title: Setting or deleting Stripe Apps secrets needs approval
+    why: Overwriting or deleting a stored credential can break the app that uses it or point it at another account.
+    risk: high
+    match:
+      - method: POST
+        path: /v1/apps/secrets
+      - method: POST
+        path: /v1/apps/secrets/delete
+    action: require_approval
+    examples:
+      - call: POST /v1/apps/secrets
+        expect: require_approval
+      - call: POST /v1/apps/secrets/delete
+        expect: require_approval
+      - call: GET /v1/apps/secrets
+        expect: allowed
